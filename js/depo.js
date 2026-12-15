@@ -3,7 +3,7 @@ import * as foto from './foto.js';
 // Veri yalnız bu cihazda (localStorage). Sunucu yok.
 const ANAHTAR = 'arzuhalci.v1';
 
-const bos = () => ({ kayitlar: [], kitaplar: [], yazilar: [] });
+const bos = () => ({ kayitlar: [], kitaplar: [], filmler: [], yazilar: [], hedefler: [] });
 
 export function oku() {
   try {
@@ -21,7 +21,7 @@ export function yeniId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
-// liste: 'kayitlar' | 'kitaplar' | 'yazilar'
+// liste: 'kayitlar' | 'kitaplar' | 'filmler' | 'yazilar' | 'hedefler' (yıl başına bir: { id: 'h2026', kitap: '12' })
 export function kaydet(liste, nesne) {
   const veri = oku();
   const i = veri[liste].findIndex((x) => x.id === nesne.id);

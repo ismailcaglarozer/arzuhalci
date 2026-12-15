@@ -8,6 +8,8 @@ const KAYIT = {
   kira: { tur: 'kira', baslik: 'Kadıköy ev', baslangic: '2025-01-05', sureYil: '1', kira: 20000, depozito: 60000 },
   abonelik: { tur: 'abonelik', baslik: 'Spotify', yenileme: '2026-12-20', periyotAy: 1 },
   is: { tur: 'is', baslik: 'Y Ltd.', giris: '2024-02-01' },
+  cikarildim: { tur: 'cikarildim', baslik: 'Y Ltd.', giris: '2024-02-01', teblig: '2026-12-01', cikis: '2026-12-10' },
+  borc: { tur: 'borc', yon: 'verdim', baslik: 'Can', tutar: 5000, tarih: '2026-06-01' },
 };
 
 test('her şablon boş ek alanla da düzgün metin üretir', () => {

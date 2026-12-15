@@ -34,7 +34,7 @@ export const UYARI_NOTU = `<p class="uyari-notu">Bu sonuç kanundaki genel kural
 export function formVerisi(form) {
   const v = {};
   for (const el of form.elements) {
-    if (!el.name) continue;
+    if (!el.name || el.disabled) continue;
     if (el.type === 'checkbox') v[el.name] = el.checked;
     else if (el.dataset.sayi !== undefined) v[el.name] = el.value.trim() === '' ? '' : sayiOku(el.value);
     else v[el.name] = el.value.trim();
@@ -60,6 +60,10 @@ export function alanHtml(a, deger) {
   }
   if (a.tip === 'textarea') {
     return `<label>${esc(a.etiket)}<textarea name="${a.ad}" ${ip} ${zor}>${esc(val)}</textarea></label>`;
+  }
+  if (a.tip === 'select') {
+    return `<label>${esc(a.etiket)}<select name="${a.ad}">${a.secenekler.map(([d, ad]) =>
+      `<option value="${d}" ${d === val ? 'selected' : ''}>${esc(ad)}</option>`).join('')}</select></label>`;
   }
   const sayi = a.tip === 'number';
   const ek = sayi ? 'inputmode="decimal" data-sayi pattern="[0-9.,]*"' : '';

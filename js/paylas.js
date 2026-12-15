@@ -2,7 +2,7 @@
 import { bildir } from './ortak.js';
 
 export async function paylas({ baslik, metin, imzasiz = false }) {
-  const tam = imzasiz ? metin : `${metin}\n\n✒️ Arzuhalci defterimden`;
+  const tam = imzasiz ? metin : `${metin}\n\nArzuhalci defterimden`;
   if (navigator.share) {
     try {
       await navigator.share({ title: baslik, text: tam });

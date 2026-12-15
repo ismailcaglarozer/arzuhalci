@@ -23,7 +23,7 @@ export const SABLONLAR = {
 
 ${tYaz(r.teslim)} tarihinde teslim aldığım "${bosluk(r.baslik)}" ürününe ilişkin${e.siparisNo ? ` ${e.siparisNo} numaralı siparişime konu` : ''} mesafeli sözleşmeden, 6502 sayılı Tüketicinin Korunması Hakkında Kanun'un 48. maddesi ve Mesafeli Sözleşmeler Yönetmeliği uyarınca cayma hakkımı kullandığımı bildiririm.
 
-Ürünü yönetmelikte öngörülen süre içinde iade edeceğim. Ödediğim ${tlYaz(r.tutar)} bedelin, yönetmelikte öngörülen süre içinde ve ödeme yaptığım araçla iadesini talep ederim.${imza(p, b)}`,
+Ürünü bu bildirimden itibaren on dört gün içinde iade edeceğim. Ödediğim ${tlYaz(r.tutar)} bedelin, varsa teslimat masrafı dahil olmak üzere, Yönetmeliğin 12. maddesi uyarınca ürünün iade için belirttiğiniz taşıyıcıya teslim edildiği tarihten itibaren on dört gün içinde, ödeme aracıma uygun şekilde ve kesintisiz iadesini talep ederim.${imza(p, b)}`,
   },
 
   ayip: {
@@ -91,6 +91,31 @@ ${tYaz(r.baslangic)} başlangıç tarihli kira sözleşmesine konu "${bosluk(r.b
     metin: (r, p, e, b) => `${bosluk(r.baslik)} Müşteri Hizmetlerine,
 
 ${e.aboneNo ? e.aboneNo + ' numaralı ' : ''}aboneliğimi, 6502 sayılı Tüketicinin Korunması Hakkında Kanun'un 52. maddesi ve Abonelik Sözleşmeleri Yönetmeliği uyarınca feshettiğimi bildiririm. Feshin yönetmelikte öngörülen süre içinde yerine getirilmesini, peşin ödediğim ücretin kullanılmayan kısmının fesih hüküm ifade ettikten sonra on beş gün içinde kesintisiz iadesini ve işlemin tarafıma yazılı olarak teyit edilmesini talep ederim.${imza(p, b)}`,
+  },
+
+  alacak: {
+    ad: 'İşçilik alacakları talebi', tur: 'cikarildim',
+    nasil: 'İşverene noter, KEP ya da iadeli taahhütlü posta gibi ispatlanabilir bir yolla gönder. Bu yazı süreleri durdurmaz: işe iade istiyorsan 1 ay içinde ayrıca arabulucuya başvurman gerekir.',
+    ekAlanlar: [{ ad: 'kalemler', etiket: 'Ödenmeyenler', tip: 'textarea', ipucu: 'Kasım ücreti, kıdem ve ihbar tazminatı, kullanılmayan 6 gün izin ücreti' }],
+    metin: (r, p, e, b) => `${bosluk(r.baslik)} İşveren Yetkilisine,
+
+${tYaz(r.giris)} – ${tYaz(r.cikis)} tarihleri arasında işyerinizde çalıştım. İş sözleşmem, ${tYaz(r.teblig)} tarihinde tarafıma yapılan bildirimle işverence feshedilmiştir.
+
+Aşağıda belirtilen işçilik alacaklarım ödenmemiştir: ${bosluk(e.kalemler, 30)}.
+
+Söz konusu alacaklarımın ödenmesini, fesih sebebinin ve hesap dökümünün tarafıma yazılı olarak bildirilmesini talep ederim. İşe iade dahil tüm yasal haklarım saklıdır.${imza(p, b)}`,
+  },
+
+  borcIste: {
+    ad: 'Borcun ödenmesi talebi', tur: 'borc', kosul: (r) => r.yon !== 'aldim',
+    nasil: 'Önce mesajla, sonuç çıkmazsa noter ya da iadeli taahhütlü postayla gönder. Gönderdiğin tarihi kayda "ilk istendiği tarih" olarak yaz.',
+    metin: (r, p, e, b) => `Sayın ${bosluk(r.baslik)},
+
+${tYaz(r.tarih)} tarihinde tarafınıza borç olarak verdiğim ${tlYaz(r.tutar)} bugüne kadar geri ödenmemiştir.
+
+${r.vade ? `Kararlaştırılan ${tYaz(r.vade)} ödeme günü ${r.vade < b ? 'geçtiğinden' : 'dikkate alınarak'} borcun` : 'Ödeme günü kararlaştırılmadığından, 6098 sayılı Türk Borçlar Kanunu\'nun 392. maddesi uyarınca borcun bu istemden itibaren altı hafta içinde'} aşağıdaki hesaba ödenmesini talep ederim.
+
+IBAN: TR__ ____ ____ ____ ____ ____ __${imza(p, b)}`,
   },
 
   mesai: {

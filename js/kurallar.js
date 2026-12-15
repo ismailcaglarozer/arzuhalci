@@ -171,6 +171,71 @@ export function idariCezaTarihleri(teblig, tutar) {
   };
 }
 
+// ---------- İşten çıkarılma ----------
+// İşe iade: fesih bildiriminin tebliğinden itibaren 1 ay içinde arabulucuya başvuru (İş K. m.20/1).
+// Tatile göre kaydırılmaz: geç gösterilen tarih hak kaybettirebilir.
+export function iseIadeSonGun(teblig) {
+  return ayEkle(teblig, 1);
+}
+// m.18/1: "otuz veya daha fazla işçi", "en az altı aylık kıdemi".
+export function iseIadeKidemiVar(giris, cikis) {
+  const s = sureParcala(giris, cikis);
+  return s.yil * 12 + s.ay >= 6;
+}
+// İşsizlik ödeneği: feshi izleyen günden itibaren 30 gün içinde İŞKUR'a başvuru (4447 m.48).
+export function issizlikBasvuruSonGun(cikis) {
+  return gunEkle(cikis, 30);
+}
+// 4447 m.50: son üç yılda 600 gün prim → 180 gün, 900 → 240, 1080 → 300.
+export function issizlikSuresi(primGun) {
+  return primGun >= 1080 ? 300 : primGun >= 900 ? 240 : primGun >= 600 ? 180 : 0;
+}
+
+// ---------- Uçuş (SHY-YOLCU, 10.12.2024 değişikliğiyle) ----------
+// mesafe: 'ic' iç hat | 'd1' dış ≤1500 km | 'd2' 1500–3500 km | 'd3' >3500 km
+const UCUS_TAZMINAT = { ic: 100, d1: 250, d2: 400, d3: 600 }; // Avro, m.8/1
+const UCUS_ESIK = { ic: 2, d1: 2, d2: 3, d3: 4 }; // saat: ikram eşiği m.7/1, yarım tazminat eşiği m.8/3
+
+// olay: 'iptal' | 'gecikme' | 'alinmadi'; sebep: 'havayolu' | 'olaganustu' | 'bilmiyorum'
+// gunOnce: iptal kaç gün önce bildirildi ('' = hiç); alternatif: başka uçuş önerildi mi;
+// erken: yeni uçuş kaç saat erken kalkıyor; gec: kaç saat geç varıyor; varis/kalkis: gecikme (saat)
+export function ucusHakki({ kapsam, olay, mesafe, sebep, gunOnce, alternatif, erken, gec, varis, kalkis }) {
+  // m.2: Türk hava yolunun Türkiye'ye/Türkiye'den, yabancı hava yolunun yalnız Türkiye'den uçuşları.
+  if (kapsam === 'yabanci-gelis') return { kapsamda: false };
+  const sonuc = { kapsamda: true, tutar: UCUS_TAZMINAT[mesafe], yarim: false, durum: 'yok', neden: '' };
+  const yarimMi = !!alternatif && gec !== '' && gec !== undefined && Number(gec) <= UCUS_ESIK[mesafe];
+
+  if (olay === 'alinmadi') { // m.5/3: irade dışı kabul edilmeme → m.8, 9, 10
+    Object.assign(sonuc, { durum: 'var', neden: 'alinmadi', yarim: yarimMi });
+  } else if (olay === 'iptal') { // m.6/2
+    const gun = gunOnce === '' || gunOnce === undefined ? 0 : Number(gunOnce);
+    const saatVar = !!alternatif && gec !== '' && gec !== undefined;
+    const uygun = (e, g) => saatVar && (Number(erken) || 0) <= e && Number(gec) <= g;
+    if (gun >= 14) sonuc.neden = 'erken-haber'; // "en az iki hafta öncesinde"
+    else if (gun >= 7 ? uygun(2, 4) : uygun(1, 2)) sonuc.neden = 'uygun-alternatif'; // (2) ve (3) numaralı alt bentler
+    else if (sebep === 'olaganustu') sonuc.neden = 'olaganustu'; // m.6/4, ispat hava yolunda
+    else Object.assign(sonuc, { durum: 'var', neden: 'iptal', yarim: yarimMi });
+  } else if (Number(varis) >= 3) { // m.7/3: "teknik ve operasyonel nedenlerle" ve varış "3 saat ve daha fazla"
+    if (sebep === 'olaganustu') sonuc.neden = 'olaganustu-gecikme';
+    else Object.assign(sonuc, { durum: sebep === 'havayolu' ? 'var' : 'sebebe-bagli', neden: 'gecikme' });
+  } else sonuc.neden = 'kisa-gecikme';
+
+  if (sonuc.yarim) sonuc.enAz = sonuc.tutar / 2;
+  const k = Number(kalkis) || 0;
+  // m.5/3 ve m.6/1: ikram ve seçim hakkı; gecikmede ikram m.7/1, iade 5 saat m.7/1-(3), m.7/3 hâlinde m.9'un tamamı
+  sonuc.ikram = olay !== 'gecikme' || k >= UCUS_ESIK[mesafe];
+  sonuc.ikramEsik = UCUS_ESIK[mesafe];
+  sonuc.secim = olay !== 'gecikme' || sonuc.durum === 'var';
+  sonuc.iade = sonuc.secim || k >= 5;
+  return sonuc;
+}
+
+// ---------- Borç ----------
+// Geri ödeme günü kararlaştırılmamışsa ilk istemden başlayarak altı hafta (TBK m.392).
+export function oduncIadeGunu(ilkIstem) {
+  return gunEkle(ilkIstem, 42);
+}
+
 export function yuvarla(x) {
   return Math.round(x * 100) / 100;
 }

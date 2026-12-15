@@ -3,8 +3,9 @@ import * as depo from './depo.js';
 import { esc, bugun, formVerisi, tarihYaz, bildir } from './ortak.js';
 import { paylas } from './paylas.js';
 import { kartPaylas } from './kart.js';
+import { ikon } from './ikonlar.js';
 
-const TURLER = { deneme: 'Deneme', siir: 'Şiir', oyku: 'Öykü', gunluk: 'Günlük', inceleme: 'Kitap incelemesi' };
+const TURLER = { deneme: 'Deneme', siir: 'Şiir', oyku: 'Öykü', gunluk: 'Günlük', inceleme: 'İnceleme' };
 
 export function ana(el, filtre) {
   const { yazilar } = depo.oku();
@@ -21,7 +22,7 @@ export function ana(el, filtre) {
         <strong style="font-family:var(--baslik-font);font-size:1.1rem">${esc(y.baslik || 'Adsız')}</strong>
         <div class="kucuk soluk">${TURLER[y.tur] || ''} · ${tarihYaz((y.guncelleme || '').slice(0, 10))}</div>
         <p class="kucuk" style="margin:.4rem 0 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(y.metin)}</p>
-      </a>`).join('') || `<div class="kart bos-durum"><div class="buyuk-ikon">✒️</div><p>${filtre ? 'Bu türde yazı yok.' : 'Defterin boş. İlk satırı yaz.'}</p></div>`}
+      </a>`).join('') || `<div class="kart bos-durum"><div class="buyuk-ikon">${ikon('defter')}</div><p>${filtre ? 'Bu türde yazı yok.' : 'Defterin boş. İlk satırı yaz.'}</p></div>`}
     <a class="dugme tam" href="#/yazi-yeni">＋ Yeni yazı</a>`;
 }
 
@@ -38,7 +39,7 @@ export function duzenle(el, id) {
       <div class="dugmeler">
         <button class="dugme" type="submit">Kaydet</button>
         ${y ? `<button class="dugme ikincil" type="button" id="paylas">Paylaş</button>
-               <button class="dugme ikincil" type="button" id="kart">🖼️ Görsel kart</button>
+               <button class="dugme ikincil" type="button" id="kart">${ikon('resim')} Görsel kart</button>
                <button class="dugme tehlike" type="button" id="sil">Sil</button>` : ''}
       </div>
     </form>`;
