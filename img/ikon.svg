@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1f2a37"/>
+  <!-- kâğıt -->
+  <path d="M150 104h168l64 64v240a24 24 0 0 1-24 24H150a24 24 0 0 1-24-24V128a24 24 0 0 1 24-24z" fill="#f6f1e7"/>
+  <path d="M318 104v48a16 16 0 0 0 16 16h48z" fill="#e3dccd"/>
+  <!-- satırlar -->
+  <rect x="170" y="200" width="150" height="14" rx="7" fill="#c9bfa9"/>
+  <rect x="170" y="236" width="172" height="14" rx="7" fill="#c9bfa9"/>
+  <rect x="170" y="272" width="120" height="14" rx="7" fill="#c9bfa9"/>
+  <!-- mühür -->
+  <circle cx="312" cy="356" r="52" fill="#b23a2e"/>
+  <path d="M290 356l15 15 29-31" fill="none" stroke="#f6f1e7" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
