@@ -1,15 +1,21 @@
 // Cüzdan kayıt türleri: hangi alanları sorar, hangi kanuni tarihleri üretir.
 // sureler(kayit, bugun) → [{ etiket, tarih, aciklama, onem }]
+// ozet(kayit) → listede tür adının yanında görünen kısa bilgi
+// hesaplar(kayit) → [[araç, ön doldurulacak alanlar]]: kayıt sayfasında "İşine yarayacak araçlar"
+// hukuki: true → kayıt sayfasında yasal uyarı notu çıkar
 
 import * as k from './kurallar.js';
 import { SABITLER } from './sabitler.js';
 import { ikon } from './ikonlar.js';
+import { GUNLUK_TURLER } from './turler-gunluk.js';
 
 const tl = (x) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
 
 export const TURLER = {
   siparis: {
     ad: 'Alışveriş / sipariş',
+    hukuki: true, ozet: (r) => [r.satici, r.tutar && tl(r.tutar)].filter(Boolean).join(' · '),
+    hesaplar: (r) => [['iade', { kanal: r.internet ? 'internet' : 'magaza', tarih: r.teslim, tutar: r.tutar }]],
     ikon: ikon('torba'),
     alanlar: [
       { ad: 'baslik', etiket: 'Ne aldın?', tip: 'text', zorunlu: true, ipucu: 'Kulaklık, ayakkabı…' },
@@ -48,6 +54,8 @@ export const TURLER = {
 
   kira: {
     ad: 'Kira sözleşmesi',
+    hukuki: true, ozet: (r) => (r.kira ? `Ayda ${tl(r.kira)}` : ''),
+    hesaplar: (r) => [['kira', { kira: r.kira }], ['aidat', {}]],
     ikon: ikon('ev'),
     alanlar: [
       { ad: 'baslik', etiket: 'Evin adresi', tip: 'text', zorunlu: true, ipucu: 'Moda Cad. No:5 D:3 Kadıköy/İstanbul' },
@@ -82,6 +90,8 @@ export const TURLER = {
 
   is: {
     ad: 'İş / staj',
+    hukuki: true,
+    hesaplar: (r, bugun) => [['netmaas', { brut: r.brut }], ['kidem', { giris: r.giris, cikis: bugun, brut: r.brut }], ['izin', { giris: r.giris, dogum: r.dogum }], ['mesai', { brut: r.brut, saat: r.haftalikSaat }], ['rapor', { brut: r.brut }]],
     ikon: ikon('canta'),
     alanlar: [
       { ad: 'baslik', etiket: 'İşyeri', tip: 'text', zorunlu: true },
@@ -127,6 +137,8 @@ export const TURLER = {
 
   cikarildim: {
     ad: 'İşten çıkarıldım',
+    hukuki: true,
+    hesaplar: (r) => [['kidem', { giris: r.giris, cikis: r.cikis, brut: r.brut }], ['issizlik', { brut: r.brut, prim: r.primGun }]],
     ikon: ikon('kutu'),
     alanlar: [
       { ad: 'baslik', etiket: 'İşyeri', tip: 'text', zorunlu: true },
@@ -173,6 +185,8 @@ export const TURLER = {
 
   ceza: {
     ad: 'Trafik / idari para cezası',
+    hukuki: true, ozet: (r) => (r.tutar ? tl(r.tutar) : ''),
+    hesaplar: (r) => [['ceza', { teblig: r.teblig, tutar: r.tutar }]],
     ikon: ikon('isik'),
     alanlar: [
       { ad: 'baslik', etiket: 'Ceza ne için?', tip: 'text', zorunlu: true, ipucu: 'Hız, park…' },
@@ -193,6 +207,7 @@ export const TURLER = {
 
   arac: {
     ad: 'Araç / motor',
+    hukuki: true, hesaplar: () => [['yakit', {}]],
     ikon: ikon('araba'),
     alanlar: [
       { ad: 'baslik', etiket: 'Araç', tip: 'text', zorunlu: true, ipucu: 'Plaka ya da model' },
@@ -218,6 +233,8 @@ export const TURLER = {
 
   borc: {
     ad: 'Borç (verdim / aldım)',
+    hukuki: true, ozet: (r) => `${r.yon === 'aldim' ? 'Aldım' : 'Verdim'} · ${tl(r.tutar)}`,
+    hesaplar: (r) => [['yasalfaiz', { tutar: r.tutar, bas: r.vade }]],
     ikon: ikon('borc'),
     alanlar: [
       { ad: 'yon', etiket: 'Hangisi?', tip: 'select', secenekler: [['verdim', 'Borç verdim'], ['aldim', 'Borç aldım']] },
@@ -248,6 +265,7 @@ export const TURLER = {
 
   abonelik: {
     ad: 'Abonelik',
+    hukuki: true, ozet: (r) => (r.tutar ? tl(r.tutar) : ''),
     ikon: ikon('dongu'),
     alanlar: [
       { ad: 'baslik', etiket: 'Abonelik', tip: 'text', zorunlu: true, ipucu: 'Spotify, spor salonu…' },
@@ -272,19 +290,22 @@ export const TURLER = {
     },
   },
 
+  ...GUNLUK_TURLER,
+
   ozel: {
-    ad: 'Başka bir süre',
+    ad: 'Başka bir şey',
     ikon: ikon('igne'),
     alanlar: [
-      { ad: 'baslik', etiket: 'Ne?', tip: 'text', zorunlu: true, ipucu: 'Burs başvurusu, muayene…' },
-      { ad: 'tarih', etiket: 'Son gün', tip: 'date', zorunlu: true },
+      { ad: 'baslik', etiket: 'Ne?', tip: 'text', zorunlu: true, ipucu: 'Burs başvurusu, seri no, fikir…' },
+      { ad: 'tarih', etiket: 'Son gün ya da tarih (varsa)', tip: 'date' },
       { ad: 'not', etiket: 'Not', tip: 'textarea' },
     ],
-    sureler(r) {
-      return [{ etiket: r.baslik, tarih: r.tarih, onem: 'normal', aciklama: r.not || '' }];
-    },
+    sureler: (r) => (r.tarih ? [{ etiket: r.baslik, tarih: r.tarih, onem: 'normal', aciklama: r.not || '' }] : []),
     bilgi() { return []; },
   },
+
+  // Araç ekranından kaydedilen hesap: { arac, girdi, ozet }. Elle eklenmez; açılınca araç ekranı dolu gelir.
+  hesap: { gizli: true, ad: 'Hesap', ikon: ikon('hesapla'), alanlar: [], sureler: () => [], bilgi: () => [], ozet: (r) => r.sonuc || '' },
 };
 
 // Tek kaydın süreleri. Tarihi eksik ya da bozuk kayıt (elle düzenlenmiş yedek gibi) ekranı kilitlemez;

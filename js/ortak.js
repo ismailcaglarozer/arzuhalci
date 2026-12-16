@@ -39,6 +39,11 @@ export function formVerisi(form) {
     else if (el.dataset.sayi !== undefined) v[el.name] = el.value.trim() === '' ? '' : sayiOku(el.value);
     else v[el.name] = el.value.trim();
   }
+  // Tablo alanları: satır satır nesne dizisi
+  for (const t of form.querySelectorAll('[data-tablo]')) {
+    v[t.dataset.tablo] = [...t.querySelectorAll('[data-satir]')].map((s) => Object.fromEntries([...s.querySelectorAll('[data-sutun]')].map((g) =>
+      [g.dataset.sutun, g.dataset.sayi !== undefined ? (g.value.trim() === '' ? '' : sayiOku(g.value)) : g.value.trim()])));
+  }
   return v;
 }
 
@@ -51,8 +56,42 @@ export function sayiOku(s) {
   return Number.isFinite(n) ? n : '';
 }
 
+// Tablo alanının bir satırı. Sütun: { ad, etiket, tip, gen, secenekler, varsayilan, ipucu }
+export function tabloSatiri(a, satir = {}) {
+  return `<div class="tablo-satir" data-satir style="grid-template-columns:${a.sutunlar.map((c) => `minmax(0,${c.gen || 1}fr)`).join(' ')} 34px">${a.sutunlar.map((c) => {
+    const d = satir[c.ad] ?? c.varsayilan ?? '', ortak = `data-sutun="${c.ad}" aria-label="${esc(c.etiket)}"`;
+    if (c.tip === 'select') return `<select ${ortak}>${c.secenekler.map(([k, ad]) => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(ad)}</option>`).join('')}</select>`;
+    return `<input type="text" ${ortak} value="${esc(yazilan(d))}" ${c.ipucu ? `placeholder="${esc(c.ipucu)}"` : ''} ${c.tip === 'number' ? 'inputmode="decimal" data-sayi pattern="[0-9.,]*"' : ''}>`;
+  }).join('')}<button type="button" class="satir-sil" data-satir-sil aria-label="Satırı sil">✕</button></div>`;
+}
+const yazilan = (d) => (typeof d === 'number' ? String(d).replace('.', ',') : d); // sayiOku "1.234"ü bin sayar; kayıtlı sayı virgülle yazılır
+
+// "Satır ekle" ve "satır sil" düğmeleri
+export function tabloKur(form, alanlar) {
+  form.addEventListener('click', (e) => {
+    const ekle = e.target.closest('[data-satir-ekle]'), sil = e.target.closest('[data-satir-sil]');
+    if (ekle) {
+      const a = alanlar.find((x) => x.ad === ekle.dataset.satirEkle), t = form.querySelector(`[data-tablo="${a.ad}"]`);
+      t.insertAdjacentHTML('beforeend', tabloSatiri(a));
+      t.lastElementChild.querySelector('input, select').focus();
+    } else if (sil) {
+      const satir = sil.closest('[data-satir]'), t = satir.parentElement;
+      if (t.querySelectorAll('[data-satir]').length > 1) satir.remove();
+      else satir.querySelectorAll('input').forEach((g) => { g.value = ''; });
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 export function alanHtml(a, deger) {
-  const val = deger ?? a.varsayilan ?? '';
+  if (a.tip === 'tablo') {
+    const satirlar = deger?.length ? deger : a.varsayilan || Array.from({ length: a.satir || 3 }, () => ({}));
+    return `<fieldset class="tablo"><legend>${esc(a.etiket)}</legend>
+      <div class="tablo-satir tablo-bas" aria-hidden="true" style="grid-template-columns:${a.sutunlar.map((c) => `minmax(0,${c.gen || 1}fr)`).join(' ')} 34px">${a.sutunlar.map((c) => `<span>${esc(c.etiket)}</span>`).join('')}<span></span></div>
+      <div data-tablo="${a.ad}">${satirlar.map((s) => tabloSatiri(a, s)).join('')}</div>
+      <button type="button" class="dugme ikincil kucuk-dugme" data-satir-ekle="${a.ad}">＋ ${esc(a.ekle || 'Satır ekle')}</button></fieldset>`;
+  }
+  const val = yazilan(deger ?? (a.tip === 'date' && a.varsayilan === 'bugun' ? bugun() : a.varsayilan) ?? '');
   const zor = a.zorunlu ? 'required' : '';
   const ip = a.ipucu ? `placeholder="${esc(a.ipucu)}"` : '';
   if (a.tip === 'checkbox') {
@@ -68,6 +107,22 @@ export function alanHtml(a, deger) {
   const sayi = a.tip === 'number';
   const ek = sayi ? 'inputmode="decimal" data-sayi pattern="[0-9.,]*"' : '';
   return `<label>${esc(a.etiket)}<input type="${sayi ? 'text' : a.tip}" name="${a.ad}" value="${esc(val)}" ${ip} ${zor} ${ek}></label>`;
+}
+
+// Dosyayı kullanıcıya verir. Ana ekrana eklenmiş uygulamada (özellikle iPhone) indirme çalışmayabilir: önce paylaş menüsü.
+// Kullanıcı vazgeçerse false döner.
+export async function dosyaVer(blob, ad, baslik) {
+  const uygulamaModu = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const dosya = new File([blob], ad, { type: blob.type.split(';')[0] });
+  if (uygulamaModu && navigator.canShare?.({ files: [dosya] })) {
+    try { await navigator.share({ files: [dosya], title: baslik }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = ad;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
 }
 
 export function bildir(mesaj) {

@@ -38,3 +38,25 @@ export const DINI_BAYRAMLAR = [
   '2027-03-09', '2027-03-10', '2027-03-11',
   '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19',
 ];
+
+// Bordro rakamları, 2026. Her Ocak'ta yenilenir.
+// Dilimler: GVK m.103, ücret gelirleri (332 seri no.lu Tebliğ; docs/mevzuat/gvk.txt). Asgari ücret ve SGK tavanı: 2025/1 Komisyon kararı, SGK Genelgesi 2026/2 (ikincil kaynaktan okundu).
+export const BORDRO = {
+  yil: 2026, asgariBrut: 33030, sgkTavan: 297270, sgk: 0.14, issizlik: 0.01,
+  dilimler: [[190000, 0.15], [400000, 0.2], [1500000, 0.27], [5300000, 0.35], [Infinity, 0.4]],
+};
+
+// Yasal faiz (3095 s.K. m.1). 31.7.2026'dan beri kanunda formül var: önceki 31 Aralık reeskont oranının %80'i (7589 s.K.).
+// 2026 için %38,75 × 0,80 = %31 (reeskont oranı ikincil kaynaktan). Ocak 2027'de yeni oranı { baslangic: '2027-01-01', oran: … } olarak ekle.
+export const YASAL_FAIZ = [
+  { baslangic: '2006-01-01', oran: 9 }, { baslangic: '2024-06-01', oran: 24 }, { baslangic: '2026-07-31', oran: 31 },
+];
+export const YASAL_FAIZ_YIL = 2026; // son dönemin geçerli olduğu yıl; yeni oran eklenince artır
+
+// Yıla bağlı rakam kullanan araçlar. Rakamın yılı geçmişse sonucun üstünde uyarı çıkar; site geç güncellense de kimse yanılmaz.
+// Kıdem tavanı ayrıca çıkış tarihine göre uyarır (kidemTavaniBul).
+const ARAC_YILI = { netmaas: BORDRO.yil, issizlik: BORDRO.yil, rapor: BORDRO.yil, yasalfaiz: YASAL_FAIZ_YIL, iade: SABITLER.hakemHeyetiYil };
+export function eskiRakamYili(arac, bugun) {
+  const yil = Object.hasOwn(ARAC_YILI, arac) ? ARAC_YILI[arac] : 0;
+  return yil && Number(bugun.slice(0, 4)) > yil ? yil : 0;
+}

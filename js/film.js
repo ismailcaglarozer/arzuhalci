@@ -8,7 +8,7 @@ import { afisSvg, TURLER, RENKLER } from './afis.js';
 import { bolumIlerlet, bolumGeriAl, geriAlinabilir, sezonYuzde, yilOzeti, yillar } from './film-kurallar.js';
 
 const DURUMLAR = { izliyorum: 'İzliyorum', izledim: 'İzledim', izleyecegim: 'İzleyeceğim' };
-const yildiz = (p) => '★'.repeat(Number(p) || 0);
+const yildiz = (p) => '★'.repeat(Math.min(5, Math.max(0, Math.round(Number(p)) || 0)));
 const konum = (f) => (f.tur === 'dizi' && Number(f.bolum) ? `S${Number(f.sezon) || 1} B${Number(f.bolum)}` : '');
 
 // Arşiv sekmesinin üst geçişi (kitaplık ekranı da kullanır)
@@ -40,6 +40,7 @@ export function ana(el, suzgec) {
   const ozetYili = yillar(filmler)[0];
   el.innerHTML = `
     ${arsivSekmeleri('film')}
+    <a class="geri" href="#/kayitlar">‹ Kayıtlar</a>
     <h1>Dizi ve filmlerim</h1>
     ${filmler.length ? `
       <div class="kart istatistik">
@@ -164,6 +165,7 @@ export function detay(el, id) {
         ${f.durum !== 'izledim' ? '<button class="dugme" id="bolum-arti">＋1 bölüm izledim</button>' : ''}
         ${geriAlinabilir(f) ? '<button class="dugme ikincil" id="bolum-geri">Geri al</button>' : ''}
       </div></div>` : ''}
+    ${dizi && f.durum !== 'izledim' ? `<a class="ekle-dugme" style="margin-bottom:.6rem" href="#/hesapla/dizi/${f.id}">${ikon('takvim')}<span>Bu dizi ne zaman biter?</span></a>` : ''}
     ${f.durum !== 'izledim' ? `<button class="dugme ikincil tam" id="bitti" style="margin-bottom:1rem">✓ ${dizi ? 'Diziyi' : 'Filmi'} bitirdim</button>` : ''}
     ${f.durum === 'izledim' && !f.puan ? `<div class="kart"><strong>Kaç yıldız?</strong>
       <div class="puan-sec">${[1, 2, 3, 4, 5].map((p) => `<button type="button" data-puan="${p}" aria-label="${p} yıldız">★</button>`).join('')}</div></div>` : ''}

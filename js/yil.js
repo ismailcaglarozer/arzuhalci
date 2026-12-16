@@ -52,7 +52,11 @@ export function ara(veri, sorgu) {
   const s = [];
   for (const r of veri.kayitlar) {
     const alanlar = Object.entries(r).filter(([a, d]) => typeof d === 'string' && !['id', 'tur', 'olusturma'].includes(a)).map(([, d]) => d);
-    if (uyar(...alanlar)) s.push({ bolum: 'kayit', tur: r.tur, ad: r.baslik, yol: '#/kayit/' + r.id });
+    if (uyar(...alanlar)) {
+      // Başlıkta geçmiyorsa nerede bulunduğu görünsün (PNR, dosya no, liste maddesi)
+      const yer = alanlar.filter((d) => d !== r.baslik).find((d) => kelimeler.some((k) => sade(d).includes(k)));
+      s.push({ bolum: 'kayit', tur: r.tur, ad: r.baslik, alt: uyar(r.baslik) ? '' : yer, yol: '#/kayit/' + r.id });
+    }
   }
   for (const b of veri.kitaplar) {
     const n = notBul(b.notlar);

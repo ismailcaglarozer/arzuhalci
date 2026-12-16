@@ -1,12 +1,12 @@
-// Kitaplık: 3D raf, okuma durumu, notlar ve alıntılar
+// Kitaplık: yazıhanedeki yıl rafı, öteki raflar, katalog kartı, notlar ve alıntılar
 import * as depo from './depo.js';
 import { esc, bugun, formVerisi, bildir, tarihYaz } from './ortak.js';
 import { paylas } from './paylas.js';
 import { kartPaylas } from './kart.js';
 import { arsivSekmeleri } from './film.js';
 import { ikon } from './ikonlar.js';
-import { hedefHtml, hedefBagla } from './yil-ekran.js';
-import { RENKLER, raflaraBol, rafKitabi, rafBagla, buyukKitap, kitapBagla } from './kitap3d.js';
+import { yazihane, hedefOku, kitapKondu } from './yazihane.js';
+import { RENKLER, raflaraBol, rafKitabi, rafBagla, buyukKitap, kucukKitap, kitapBagla, yilRafi } from './kitap3d.js';
 
 const DURUMLAR = { okuyorum: 'Okuyorum', okudum: 'Okudum', okuyacagim: 'Okuyacağım' };
 
@@ -26,61 +26,77 @@ export function ana(el) {
   const yil = bugun().slice(0, 4);
   const buYil = kitaplar.filter((b) => b.durum === 'okudum' && (b.bitis || '').startsWith(yil));
   const sayfa = buYil.reduce((t, b) => t + (Number(b.sayfa) || 0), 0);
-  const grup = (d) => kitaplar.filter((b) => b.durum === d);
   const genislik = Math.min(608, el.clientWidth - 32) - 24; // raf içi boşluk
 
   el.innerHTML = `
     ${arsivSekmeleri('kitap')}
+    <a class="geri" href="#/kayitlar">‹ Kayıtlar</a>
     <h1>Kitaplığım</h1>
-    ${kitaplar.length ? `
-      <div class="kart istatistik">
+    <div id="yazihane"></div>
+    <div style="margin:.2rem 0 1rem"><a class="dugme tam" href="#/kitap-yeni">＋ Kitap ekle</a></div>
+    ${buYil.length ? `<div class="kart istatistik">
         <div><b>${buYil.length}</b><span class="kucuk soluk">bu yıl biten</span></div>
         <div><b>${sayfa.toLocaleString('tr-TR')}</b><span class="kucuk soluk">sayfa</span></div>
-        <div><b>${grup('okuyorum').length}</b><span class="kucuk soluk">okunuyor</span></div>
-      </div>
-      ${hedefHtml(yil, buYil.length)}
-      ${rafHtml('Okuyorum', grup('okuyorum'), genislik)}
-      ${rafHtml('Okudum', grup('okudum'), genislik)}
-      ${rafHtml('Okuyacağım', grup('okuyacagim'), genislik)}` : `
-      <div class="kart bos-durum"><div class="buyuk-ikon">${ikon('kitap')}</div>
-        <p>Rafın boş. Okuduğun, okumakta olduğun ya da okumak istediğin bir kitabı ekle; rafa dizilsin.</p></div>`}
-    <div style="margin-top:1.2rem"><a class="dugme tam" href="#/kitap-yeni">＋ Kitap ekle</a></div>`;
+        <div><b>${kitaplar.filter((b) => b.durum === 'okuyorum').length}</b><span class="kucuk soluk">okunuyor</span></div>
+      </div>` : ''}
+    ${rafHtml('Okuyacağım', kitaplar.filter((b) => b.durum === 'okuyacagim'), genislik)}
+    ${rafHtml('Daha önce okuduklarım', kitaplar.filter((b) => b.durum === 'okudum' && !buYil.includes(b)), genislik)}`;
+  yazihane(el.querySelector('#yazihane'), () => ana(el));
   rafBagla(el);
-  hedefBagla(el, yil, () => ana(el));
 }
 
+// Katalog kartı: eski kütüphane fişi gibi. Solda kitabın kapağı yazdıkça oluşur.
 export function form(el, id) {
   const b = id ? depo.bul('kitaplar', id) : null;
+  const { kitaplar } = depo.oku(), yil = bugun().slice(0, 4);
   const renk = b?.renk || RENKLER[Math.floor(Math.random() * RENKLER.length)];
+  const { dolu } = yilRafi(kitaplar, hedefOku(yil), yil, 300);
+  const no = b ? dolu.findIndex((x) => x.id === b.id) + 1 : dolu.length + 1;
+  const yazarlar = [...new Set(kitaplar.map((x) => x.yazar).filter(Boolean))];
   el.innerHTML = `
     <a class="geri" href="${b ? '#/kitap/' + b.id : '#/kitaplik'}">‹ Geri</a>
     <h1>${b ? 'Kitabı düzenle' : 'Kitap ekle'}</h1>
-    <form class="kart" id="kitap-form">
-      <label>Kitabın adı<input name="baslik" required value="${esc(b?.baslik)}"></label>
-      <label>Yazar<input name="yazar" value="${esc(b?.yazar)}"></label>
+    <form class="katalog" id="kitap-form">
+      <div class="katalog-ust"><span id="katalog-no">${no ? `No. ${String(no).padStart(2, '0')}` : ''}</span><span>Katalog kartı</span></div>
+      <div class="katalog-bas"><div id="onizleme" aria-hidden="true"></div><div class="genis">
+        <label>Kitabın adı<input name="baslik" required autocomplete="off" value="${esc(b?.baslik)}"></label>
+        <label>Yazar<input name="yazar" list="yazarlar" autocomplete="off" value="${esc(b?.yazar)}"></label></div></div>
+      <datalist id="yazarlar">${yazarlar.map((y) => `<option value="${esc(y)}"></option>`).join('')}</datalist>
       <label>Durum<select name="durum">${Object.entries(DURUMLAR).map(([d, ad]) =>
         `<option value="${d}" ${(b?.durum || 'okuyorum') === d ? 'selected' : ''}>${ad}</option>`).join('')}</select></label>
       <label>Sayfa sayısı<input name="sayfa" inputmode="numeric" value="${esc(b?.sayfa)}"></label>
-      <label>Kaçıncı sayfadasın?<input name="okunan" inputmode="numeric" value="${esc(b?.okunan)}"></label>
-      <label>Bitirdiğin tarih<input type="date" name="bitis" value="${esc(b?.bitis)}"></label>
-      <label>Puanın<select name="puan"><option value="">—</option>${[5, 4, 3, 2, 1].map((p) =>
-        `<option value="${p}" ${String(b?.puan) === String(p) ? 'selected' : ''}>${'★'.repeat(p)}</option>`).join('')}</select></label>
-      <fieldset style="border:0;padding:0;margin:0 0 .9rem"><legend class="kucuk" style="font-weight:600">Sırt rengi</legend>
+      <label data-durum="okuyorum">Kaçıncı sayfadasın?<input name="okunan" inputmode="numeric" value="${esc(b?.okunan)}"></label>
+      <label data-durum="okudum">Bitirdiğin tarih<input type="date" name="bitis" value="${esc(b?.bitis)}"></label>
+      <fieldset data-durum="okudum"><legend>Puanın</legend><div class="yildiz-secici">${[1, 2, 3, 4, 5].map((p) =>
+        `<label><input type="radio" name="puan" value="${p}" aria-label="${p} yıldız" ${String(b?.puan) === String(p) ? 'checked' : ''}><span aria-hidden="true">★</span></label>`).join('')}
+        <button type="button" class="kucuk" id="puan-sil">Puanı sil</button></div></fieldset>
+      <fieldset><legend>Cilt rengi</legend>
         <div class="renk-secici">${RENKLER.map((r) =>
         `<label style="margin:0"><input type="radio" name="renk" value="${r}" ${r === renk ? 'checked' : ''}><span style="background:${r}"></span></label>`).join('')}</div></fieldset>
       <button class="dugme tam" type="submit">${b ? 'Kaydet' : 'Rafa koy'}</button>
     </form>`;
   const f = el.querySelector('#kitap-form');
+  const secili = (ad) => f.querySelector(`input[name=${ad}]:checked`)?.value || '';
+  const onizle = () => {
+    el.querySelector('#onizleme').innerHTML = kucukKitap({ baslik: f.baslik.value.trim() || 'Kitabın adı', yazar: f.yazar.value.trim(), sayfa: f.sayfa.value, renk: secili('renk') || renk }, 92, 138);
+  };
+  const alanlar = () => f.querySelectorAll('[data-durum]').forEach((x) => { x.hidden = x.dataset.durum !== f.durum.value; });
+  f.addEventListener('input', onizle);
   f.durum.addEventListener('change', () => {
     if (f.durum.value === 'okudum' && !f.bitis.value) f.bitis.value = bugun();
+    alanlar();
   });
+  el.querySelector('#puan-sil').addEventListener('click', () => f.querySelectorAll('input[name=puan]').forEach((x) => { x.checked = false; }));
+  onizle();
+  alanlar();
   f.addEventListener('submit', (e) => {
     e.preventDefault();
-    const v = formVerisi(f);
-    v.renk = f.querySelector('input[name=renk]:checked')?.value || renk;
-    const yeni = { ...(b || { notlar: [] }), ...v };
-    depo.kaydet('kitaplar', yeni);
-    location.hash = '#/kitap/' + (b ? b.id : depo.oku().kitaplar.at(-1).id);
+    const v = { ...formVerisi(f), renk: secili('renk') || renk, puan: secili('puan') };
+    depo.kaydet('kitaplar', { ...(b || { notlar: [] }), ...v });
+    if (b) { location.hash = '#/kitap/' + b.id; return; }
+    kitapKondu(depo.oku().kitaplar.at(-1).id);
+    location.hash = '#/kitaplik';
+    bildir(v.durum === 'okuyacagim' ? 'Okuyacağım rafına kondu.' : v.durum === 'okudum' && !v.bitis.startsWith(yil) ? 'Daha önce okuduklarının yanına kondu.' : 'Kitap rafa kondu.');
   });
 }
 
@@ -97,7 +113,7 @@ export function detay(el, id) {
       <h1 style="margin:0">${esc(b.baslik)}</h1>
       <div class="soluk">${esc(b.yazar)}</div>
       <span class="etiket">${DURUMLAR[b.durum] || ''}</span>
-      ${b.puan ? `<span class="yildiz" aria-label="${esc(b.puan)} yıldız">${'★'.repeat(Number(b.puan) || 0)}</span>` : ''}
+      ${b.puan ? `<span class="yildiz" aria-label="${esc(b.puan)} yıldız">${'★'.repeat(Math.min(5, Math.max(0, Math.round(Number(b.puan)) || 0)))}</span>` : ''}
       ${b.bitis && b.durum === 'okudum' ? `<div class="kucuk soluk">${tarihYaz(b.bitis)}</div>` : ''}
     </div>
     ${b.durum === 'okuyorum' ? `<form class="kart" id="sayfa-form">
@@ -124,6 +140,7 @@ export function detay(el, id) {
           <button class="dugme tehlike kucuk-dugme" data-sil="${n.id}" aria-label="Notu sil">✕</button>
         </div>
       </div>`).join('')}
+    ${b.durum !== 'okudum' && Number(b.sayfa) ? `<a class="ekle-dugme" href="#/hesapla/okuma/${b.id}">${ikon('takvim')}<span>Bu kitap ne zaman biter?</span></a>` : ''}
     <div class="dugmeler">
       <a class="dugme ikincil" href="#/kitap-duzenle/${b.id}">Düzenle</a>
       <button class="dugme tehlike" id="kitap-sil">Kitabı sil</button>

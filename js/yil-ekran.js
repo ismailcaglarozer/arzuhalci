@@ -1,41 +1,16 @@
-// Yıl hikâyesi, okuma hedefi ve arama ekranları. Hesaplar: yil.js
+// Yıl hikâyesi ve arama ekranları. Hesaplar: yil.js
 import * as depo from './depo.js';
-import { esc, bugun, bildir } from './ortak.js';
+import { esc, bildir } from './ortak.js';
 import { ikon } from './ikonlar.js';
 import { TURLER } from './turler.js';
 import { afisSvg } from './afis.js';
 import { kucukKitap, olculer, RENKLER } from './kitap3d.js';
 import { sutunlar, sayarakYaz } from './gorsel3d.js';
 import { yilPaylas } from './kart.js';
-import { yilim, yillar, hedefDurumu, ara } from './yil.js';
+import { yilim, yillar, ara } from './yil.js';
 
 const AY_HARF = ['O', 'Ş', 'M', 'N', 'M', 'H', 'T', 'A', 'E', 'E', 'K', 'A'];
 const AY_AD = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
-// ---- Okuma hedefi (kitaplıkta) ----
-const hedefOku = (yil) => Number(depo.bul('hedefler', 'h' + yil)?.kitap) || 0;
-
-export function hedefHtml(yil, biten) {
-  const h = hedefOku(yil), d = hedefDurumu(biten, h, bugun());
-  const ozet = `<a class="dugme ikincil kucuk-dugme" href="#/yil/${yil}">${ikon('yildiz')} ${yil} hikâyem</a>`;
-  if (!d) return `<div class="dugmeler" style="margin:0 0 .8rem"><button class="dugme ikincil kucuk-dugme" id="hedef-koy">${ikon('hedef')} Yıllık hedef koy</button>${ozet}</div>`;
-  const soz = d.tamam ? 'Hedefine ulaştın.' : d.fark > 0 ? `Takvimin ${d.fark} kitap önündesin.` : d.kalan === 1 ? 'Bir kitap kaldı.' : `${d.kalan} kitap kaldı.`;
-  return `<div class="kart"><strong>${yil} hedefin: ${biten} / ${h} kitap</strong>
-      <div class="ilerleme" role="progressbar" aria-valuenow="${d.yuzde}" aria-valuemin="0" aria-valuemax="100" aria-label="Okuma hedefi"><i style="width:${d.yuzde}%"></i></div>
-      <div class="kucuk soluk" style="margin-top:.35rem">${soz}</div>
-    <div class="dugmeler" style="margin-top:.7rem"><button class="dugme ikincil kucuk-dugme" id="hedef-koy">Hedefi değiştir</button>${ozet}</div></div>`;
-}
-
-export function hedefBagla(el, yil, yenile) {
-  el.querySelector('#hedef-koy')?.addEventListener('click', () => {
-    const y = prompt(`${yil} yılında kaç kitap bitirmek istiyorsun? (Hedefi kaldırmak için 0 yaz)`, hedefOku(yil) || 12);
-    if (y === null) return;
-    const n = Number(y.trim());
-    if (!y.trim() || !Number.isInteger(n) || n < 0 || n > 999) { bildir('Hedef için 0 ile 999 arasında bir sayı yaz.'); return; }
-    if (n) depo.kaydet('hedefler', { id: 'h' + yil, kitap: String(n) }); else depo.sil('hedefler', 'h' + yil);
-    yenile();
-  });
-}
 
 // ---- Yıl hikâyesi ----
 const renkOku = (b) => (/^#[0-9a-f]{6}$/i.test(b.renk) ? b.renk : RENKLER[0]);
@@ -55,7 +30,7 @@ export function hikaye(el, yil) {
   const { kitaplar, filmler } = depo.oku();
   const y = yilim(kitaplar, filmler, yil), digerleri = yillar(kitaplar, filmler);
   const secim = digerleri.length > 1 ? `<nav class="sekmeler" aria-label="Yıllar">${digerleri.map((x) => `<a href="#/yil/${x}" class="${x === yil ? 'aktif' : ''}">${x}</a>`).join('')}</nav>` : '';
-  const bas = `<a class="geri" href="#/kitaplik">‹ Arşiv</a><h1>${yil} hikâyem</h1>${secim}`;
+  const bas = `<a class="geri" href="#/kitaplik">‹ Kitaplık</a><h1>${yil} hikâyem</h1>${secim}`;
   if (!y.toplam && !y.film.bolum) {
     el.innerHTML = `${bas}<div class="kart bos-durum"><div class="buyuk-ikon">${ikon('yildiz')}</div><p>Bu yıl henüz biten kitap, film ya da dizi yok. İlkini bitirince hikâyen burada başlar.</p></div>`;
     return;

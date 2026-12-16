@@ -11,6 +11,7 @@ export function ana(el, filtre) {
   const { yazilar } = depo.oku();
   const liste = yazilar.filter((y) => !filtre || y.tur === filtre).sort((a, b) => (b.guncelleme || '').localeCompare(a.guncelleme || ''));
   el.innerHTML = `
+    <a class="geri" href="#/kayitlar">‹ Kayıtlar</a>
     <h1>Defterim</h1>
     <p class="soluk">Yaz, sakla, istediğinde tek dokunuşla paylaş.</p>
     ${yazilar.length ? `<nav class="sekmeler">

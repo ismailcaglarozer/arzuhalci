@@ -1,7 +1,7 @@
 {
-  "name": "Arzuhalci — hakların cebinde",
+  "name": "Arzuhalci: her şeyin cebinde",
   "short_name": "Arzuhalci",
-  "description": "Kanuni sürelerini takip et, hesapla, hatırlat. Kitapların, dizilerin, filmlerin ve yazıların da burada.",
+  "description": "Hayatını kaydet, hesabını yap, süreni kaçırma. Veriler yalnız telefonunda.",
   "lang": "tr",
   "start_url": "./#/cuzdan",
   "scope": "./",

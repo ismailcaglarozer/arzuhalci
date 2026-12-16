@@ -25,7 +25,7 @@ test('eksik tarihli bozuk kayıt ötekilerin sürelerini engellemez', () => {
 test('okunamayan kayıt işaretlenir, tarihsiz ama sağlam kayıt işaretlenmez', () => {
   const b = '2026-12-15';
   assert.equal(okunamadi({ tur: 'kira', baslangic: 'abc' }, b), true);
-  assert.equal(okunamadi({ tur: 'ozel', baslik: 'x' }, b), true);
+  assert.equal(okunamadi({ tur: 'ozel', baslik: 'x' }, b), false); // tarihi isteğe bağlı
   assert.equal(okunamadi({ tur: 'abonelik', baslik: 'x' }, b), true);
   assert.equal(okunamadi({ tur: 'ozel', baslik: 'x', tarih: '2026-12-20' }, b), false);
   assert.equal(okunamadi({ tur: 'borc', yon: 'verdim', tutar: 5, tarih: b }, b), false); // vade konuşulmamış: süre yok, hata da yok

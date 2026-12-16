@@ -1,24 +1,30 @@
 // Hesaplayıcılar
 import * as k from './kurallar.js';
-import { kidemTavaniBul } from './sabitler.js';
-import { esc, bugun, tarihYaz, tl, formVerisi, alanHtml, UYARI_NOTU } from './ortak.js';
+import { kidemTavaniBul, eskiRakamYili } from './sabitler.js';
+import { esc, bugun, tarihYaz, tl, formVerisi, alanHtml, tabloSatiri, tabloKur, bildir, UYARI_NOTU } from './ortak.js';
 import { finalNotu, devamsizlik, hesabiBol } from './gundelik.js';
 import { paylas } from './paylas.js';
 import { ucusMetni, hesapMetni } from './hazir-metin.js';
 import { ikon } from './ikonlar.js';
 import { sutunlar, takvimYapragi, kupler, binisKarti, sayarakYaz } from './gorsel3d.js';
+import { ALANLAR, aracinAlani } from './alanlar.js';
+import { TURLER } from './turler.js';
+import * as depo from './depo.js';
+import OKUL from './araclar-okul.js';
+import PARA from './araclar-para.js';
+import HUKUK from './araclar-hukuk.js';
+import GUNLUK from './araclar-gunluk.js';
 
 const kisaTl = (x) => Math.floor(Number(x)).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' TL';
 
-// grup: listedeki başlık; hukuki: false → yasal uyarı notu gösterilmez
+// hukuki: false → yasal uyarı notu gösterilmez. Aracın hangi alanda duracağı alanlar.js'te.
+// degisti(alan, v) → bir alan değişince öteki alanlara yazılacak değerler
 // alan.kosul(v) → alan yalnız koşul sağlanınca görünür; yazi(v) → sonuçtan sonra paylaşılacak metin
-const GRUPLAR = { ev: 'Ev', is: 'İş', yol: 'Yol', okul: 'Okul', genel: 'Genel' };
 const iptalMi = (v) => v.olay === 'iptal';
 const alternatifSorulur = (v) => v.olay !== 'gecikme';
 
-const ARACLAR = {
+export const ARACLAR = {
   kira: {
-    grup: 'ev',
     ad: 'Kira artışı', ikon: ikon('ev'), ozet: 'Ev sahibi ne kadar zam yapabilir?',
     alanlar: [
       { ad: 'kira', etiket: 'Şu anki aylık kira (TL)', tip: 'number', zorunlu: true },
@@ -44,7 +50,6 @@ const ARACLAR = {
     },
   },
   kidem: {
-    grup: 'is',
     ad: 'Kıdem ve ihbar tazminatı', ikon: ikon('canta'), ozet: 'İşten ayrılırsam ne alırım?',
     alanlar: [
       { ad: 'giris', etiket: 'İşe giriş tarihi', tip: 'date', zorunlu: true },
@@ -76,7 +81,6 @@ const ARACLAR = {
     },
   },
   izin: {
-    grup: 'is',
     ad: 'Yıllık izin', ikon: ikon('gunes'), ozet: 'Kaç gün iznim var?',
     alanlar: [
       { ad: 'giris', etiket: 'İşe giriş tarihi', tip: 'date', zorunlu: true },
@@ -92,7 +96,6 @@ const ARACLAR = {
     },
   },
   mesai: {
-    grup: 'is',
     ad: 'Fazla mesai', ikon: ikon('saat'), ozet: 'Fazla çalıştığımın parası ne kadar?',
     alanlar: [
       { ad: 'brut', etiket: 'Aylık brüt ücret (TL)', tip: 'number', zorunlu: true },
@@ -110,13 +113,12 @@ const ARACLAR = {
     },
   },
   sure: {
-    grup: 'genel',
     ad: 'Süre hesaplayıcı', ikon: ikon('takvim'), ozet: 'Tebliğden itibaren 15 gün ne zaman biter?',
     alanlar: [
       { ad: 'baslangic', etiket: 'Başlangıç (tebliğ) tarihi', tip: 'date', zorunlu: true },
       { ad: 'miktar', etiket: 'Süre', tip: 'number', zorunlu: true, varsayilan: 15 },
+      { ad: 'birim', etiket: 'Birim', tip: 'select', secenekler: [['gun', 'gün'], ['hafta', 'hafta'], ['ay', 'ay'], ['yil', 'yıl']] },
     ],
-    ekAlan: `<label>Birim<select name="birim"><option value="gun">gün</option><option value="hafta">hafta</option><option value="ay">ay</option><option value="yil">yıl</option></select></label>`,
     hesapla(v) {
       const ham = k.sureSonu(v.baslangic, +v.miktar, v.birim, false);
       const son = k.isGununeKaydir(ham);
@@ -126,7 +128,7 @@ const ARACLAR = {
     },
   },
   bol: {
-    grup: 'ev', hukuki: false,
+    hukuki: false,
     ad: 'Ortak hesap', ikon: ikon('hesap'), ozet: 'Kim kime ne kadar verecek?',
     alanlar: [
       { ad: 'satirlar', etiket: 'Kim ne kadar ödedi? Her satıra bir kişi ve tutar', tip: 'textarea', zorunlu: true, ipucu: 'Ayşe 1.250\nCan 300\nDeniz' },
@@ -144,7 +146,7 @@ const ARACLAR = {
     yaziDugme: 'Gruba gönder',
   },
   final: {
-    grup: 'okul', hukuki: false,
+    hukuki: false,
     ad: 'Finalden kaç lazım?', ikon: ikon('hedef'), ozet: 'Geçmek için gereken en düşük final notu',
     alanlar: [
       { ad: 'vize', etiket: 'Vize notun', tip: 'number', zorunlu: true },
@@ -165,7 +167,7 @@ const ARACLAR = {
     },
   },
   devam: {
-    grup: 'okul', hukuki: false,
+    hukuki: false,
     ad: 'Devamsızlık hakkı', ikon: ikon('sira'), ozet: 'Daha kaç ders kaçırabilirim?',
     alanlar: [
       { ad: 'haftalik', etiket: 'Bu dersin haftalık saati', tip: 'number', zorunlu: true, ipucu: 'Örn. 3' },
@@ -182,7 +184,6 @@ const ARACLAR = {
     },
   },
   ucus: {
-    grup: 'yol',
     ad: 'Uçuşum gecikti / iptal oldu', ikon: ikon('ucak'), ozet: 'Tazminat, iade, ikram hakkın var mı?',
     alanlar: [
       { ad: 'olay', etiket: 'Ne oldu?', tip: 'select', secenekler: [['gecikme', 'Uçuş gecikti'], ['iptal', 'Uçuş iptal edildi'], ['alinmadi', 'Biletim vardı, uçağa alınmadım']] },
@@ -230,7 +231,6 @@ const ARACLAR = {
     yaziDugme: 'Hava yoluna yazılacak metni al',
   },
   ceza: {
-    grup: 'yol',
     ad: 'Trafik cezası', ikon: ikon('isik'), ozet: 'İndirimli ödeme ve itiraz ne zamana kadar?',
     alanlar: [
       { ad: 'teblig', etiket: 'Tebliğ tarihi', tip: 'date', zorunlu: true },
@@ -246,27 +246,55 @@ const ARACLAR = {
           <li>Trafik cezasında 1 aydan sonra indirim kalkar ve her ay %5 faiz eklenir.</li></ul></div>`;
     },
   },
+  ...OKUL, ...PARA, ...HUKUK, ...GUNLUK,
 };
 
 const secilen = (arac, alan, v) => ARACLAR[arac].alanlar.find((a) => a.ad === alan).secenekler.find(([d]) => d === v[alan])?.[1] || '';
 
-export function liste(el) {
-  el.innerHTML = `
-    <h1>Hesapla</h1>
-    <p class="soluk">Sorunu seç, rakamları yaz, sonucu gör.</p>
-    ${Object.entries(GRUPLAR).map(([g, baslik]) => `<div class="raf-etiket">${baslik}</div><div class="tuslar">${Object.entries(ARACLAR).filter(([, t]) => t.grup === g).map(([a, t]) => `
-      <a class="tus tus-${g}" href="#/hesapla/${a}"><span class="tus-ikon">${t.ikon}</span><strong>${t.ad}</strong><span class="kucuk">${t.ozet}</span></a>`).join('')}</div>`).join('')}`;
+// kayitId: kaydedilmiş bir hesap (aynısı açılır) ya da başka bir kayıt (alanlar ondan doldurulur)
+// Kitap ve dizi de araçlara bilgi taşır: kalan sayfa, kalan bölüm.
+const kalanBolum = (f) => {
+  const s = Number(f.sezonBolum) || 0;
+  return s ? Math.max(0, s - (Number(f.bolum) || 0) + Math.max(0, (Number(f.toplamSezon) || 0) - (Number(f.sezon) || 1)) * s) || '' : '';
+};
+function kaynakBul(id) {
+  const r = depo.bul('kayitlar', id), k = !r && depo.bul('kitaplar', id), f = !r && !k && depo.bul('filmler', id);
+  if (k) return { id, baslik: k.baslik, yol: '#/kitap/' + id, hesaplar: [['okuma', { sayfa: k.sayfa, okunan: k.okunan }]] };
+  if (f) return { id, baslik: f.ad, yol: '#/film/' + id, hesaplar: [['dizi', { bolum: kalanBolum(f), sure: f.sure }]] };
+  return r && { ...r, yol: '#/kayit/' + id, hesaplar: TURLER[r.tur]?.hesaplar?.(r, bugun()) };
 }
 
-export function arac(el, anahtar) {
+// Son kullanılan araçlar: yalnız adları, bu cihazda
+const SON = 'arzuhalci.sonArac';
+export function sonAraclar() {
+  try { return JSON.parse(localStorage.getItem(SON) || '[]').filter((a) => Object.hasOwn(ARACLAR, a)); } catch { return []; }
+}
+
+// Eksi yazılmış ilk sayı alanının adı. Eksi değerin anlamlı olduğu alan `eksi: true` taşır.
+export function eksiAlan(t, v) {
+  for (const a of t.alanlar) {
+    if (a.tip === 'number' && !a.eksi && Number(v[a.ad]) < 0) return a.etiket;
+    const sutun = a.tip === 'tablo' && a.sutunlar.find((x) => x.tip === 'number' && !x.eksi && (v[a.ad] || []).some((s) => Number(s[x.ad]) < 0));
+    if (sutun) return sutun.etiket;
+  }
+  return '';
+}
+
+export const eskiUyari = (yil, b) => (yil ? `<div class="sonuc uyari kucuk"><strong>${b.slice(0, 4)} rakamları henüz eklenmedi.</strong> Sonuç ${yil} rakamlarıyla hesaplandı; yeni yılın tutar ve oranlarını ayrıca kontrol et.</div>` : '');
+
+export function arac(el, anahtar, kayitId) {
   const t = Object.hasOwn(ARACLAR, anahtar) && ARACLAR[anahtar];
   if (!t) { location.hash = '#/hesapla'; return; }
+  const kaynak = kayitId ? kaynakBul(kayitId) : null;
+  const kayitli = kaynak?.tur === 'hesap' && kaynak.arac === anahtar ? kaynak : null;
+  const dolu = kayitli ? kayitli.girdi || {} : kaynak?.hesaplar?.find(([a]) => a === anahtar)?.[1] || {};
+  const alan = aracinAlani(anahtar);
   el.innerHTML = `
-    <a class="geri" href="#/hesapla">‹ Hesapla</a>
+    ${kaynak && !kayitli ? `<a class="geri" href="${kaynak.yol}">‹ ${esc(kaynak.baslik)}</a>` : kayitli ? '<a class="geri" href="#/kayitlar">‹ Kayıtlar</a>' : `<a class="geri" href="#/alan/${alan}">‹ ${ALANLAR[alan].ad}</a>`}
     <h1>${t.ikon} ${t.ad}</h1>
+    ${kayitli ? `<p class="kucuk soluk">Kayıtlı hesap: ${esc(kayitli.baslik)}</p>` : ''}
     <form class="kart" id="hesap-form">
-      ${t.alanlar.map((a) => `<div data-alan="${a.ad}">${alanHtml(a)}</div>`).join('')}
-      ${t.ekAlan || ''}
+      ${t.alanlar.map((a) => `${a.baslik ? `<div class="alan-basligi">${a.baslik}</div>` : ''}<div data-alan="${a.ad}" ${a.yan ? 'class="yan"' : ''}>${alanHtml(a, dolu[a.ad] === '' && !kayitli ? undefined : dolu[a.ad])}</div>`).join('')}
       <button class="dugme tam" type="submit">Hesapla</button>
     </form>
     ${t.ek || ''}
@@ -280,15 +308,57 @@ export function arac(el, anahtar) {
     kutu.querySelector('input, select, textarea').disabled = kutu.hidden;
   });
   kosullar();
+  tabloKur(f, t.alanlar);
+  if (t.degisti) f.addEventListener('change', (e) => alanlariYaz(f, t.alanlar, e.target.name && t.degisti(e.target.name, formVerisi(f))));
   // Girdi değişince eski sonuç ekranda kalıp yanıltmasın.
   f.addEventListener('input', () => { kosullar(); s.innerHTML = ''; });
-  f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = formVerisi(f);
-    const yazi = t.yazi?.(v);
-    s.innerHTML = t.hesapla(v) + (yazi ? `<button class="dugme tam" id="yazi-al">${t.yaziDugme}</button>` : '') + (t.hukuki === false ? '' : UYARI_NOTU);
+  const goster = (kaydir) => {
+    const v = formVerisi(f), eksi = eksiAlan(t, v);
+    if (eksi) { s.innerHTML = `<div class="sonuc uyari"><strong>${eksi} eksi olamaz.</strong></div>`; return; }
+    let yazi, sonuc;
+    // Çok büyük bir sayı (99999999 gün gibi) tarih hesabını bozabilir: sessiz kalmak yerine söyle.
+    try { yazi = t.yazi?.(v); sonuc = t.hesapla(v); } catch (hata) {
+      console.warn(hata);
+      s.innerHTML = '<div class="sonuc uyari"><strong>Bu sayılarla hesap yapılamadı.</strong><p class="kucuk" style="margin:.3rem 0 0">Yazdığın tarih ve sayıları kontrol et.</p></div>';
+      return;
+    }
+    const eskiYil = eskiRakamYili(anahtar, bugun());
+    s.innerHTML = eskiUyari(eskiYil, bugun()) + sonuc + (yazi ? `<button class="dugme tam" id="yazi-al">${t.yaziDugme}</button>` : '');
+    const buyuk = s.querySelector('.buyuk')?.textContent.trim(); // sayı sayarak yazılmaya başlamadan al
+    if (buyuk) {
+      s.insertAdjacentHTML('beforeend', `<div class="dugmeler"><button type="button" class="dugme ikincil" id="hesap-kaydet">${kayitli ? 'Kaydı güncelle' : 'Bu hesabı kaydet'}</button>${kayitli ? '<button type="button" class="dugme tehlike" id="hesap-sil">Sil</button>' : ''}</div>`);
+      s.querySelector('#hesap-kaydet').addEventListener('click', () => {
+        const baslik = kayitli ? kayitli.baslik : prompt('Hesaba bir ad ver:', t.ad);
+        if (baslik === null) return;
+        depo.kaydet('kayitlar', { ...(kayitli ? depo.bul('kayitlar', kayitli.id) : {}), tur: 'hesap', arac: anahtar, baslik: baslik.trim() || t.ad, girdi: v, sonuc: buyuk });
+        bildir('Kaydedildi. Kayıtlar’da bulursun.');
+        if (!kayitli) s.querySelector('#hesap-kaydet').disabled = true;
+      });
+      s.querySelector('#hesap-sil')?.addEventListener('click', () => {
+        if (!confirm(`"${kayitli.baslik}" silinsin mi?`)) return;
+        depo.sil('kayitlar', kayitli.id);
+        location.hash = '#/kayitlar';
+      });
+    }
+    if (t.hukuki !== false) s.insertAdjacentHTML('beforeend', UYARI_NOTU);
     sayarakYaz(s);
     s.querySelector('#yazi-al')?.addEventListener('click', () => paylas({ baslik: t.ad, metin: yazi, imzasiz: true }));
-    s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (kaydir) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    localStorage.setItem(SON, JSON.stringify([anahtar, ...sonAraclar().filter((a) => a !== anahtar)].slice(0, 4)));
+    goster(true);
   });
+  // Kayıttan gelen bilgiler yetiyorsa sonuç hemen görünsün.
+  if (Object.values(dolu).some((x) => x !== '' && x !== undefined) && f.checkValidity()) goster(false);
+}
+
+// degisti() sonucunu forma yazar
+export function alanlariYaz(f, alanlar, yeni) {
+  for (const [ad, d] of Object.entries(yeni || {})) {
+    const a = alanlar.find((x) => x.ad === ad);
+    if (a.tip === 'tablo') f.querySelector(`[data-tablo="${ad}"]`).innerHTML = d.map((x) => tabloSatiri(a, x)).join('');
+    else f.elements[ad].value = d;
+  }
 }

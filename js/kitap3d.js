@@ -10,13 +10,13 @@ function sayi(s) {
   for (const c of String(s)) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0;
   return h;
 }
-const renkOku = (b) => (/^#[0-9a-f]{6}$/i.test(b.renk) ? b.renk : RENKLER[0]);
+export const renkOku = (b) => (/^#[0-9a-f]{6}$/i.test(b.renk) ? b.renk : RENKLER[0]);
 
 export function olculer(b) {
   const h = sayi(b.baslik + '|' + b.yazar);
   const sayfa = Number(b.sayfa) || 250;
   return {
-    kalinlik: Math.max(22, Math.min(52, Math.round(14 + sayfa / 17))),
+    kalinlik: b.kalinlik || Math.max(22, Math.min(52, Math.round(14 + sayfa / 17))),
     yukseklik: 138 + (h % 7) * 6,
     desen: h % 5,
   };
@@ -40,7 +40,7 @@ function sirtHtml(b, o) {
   const genis = o.kalinlik >= 30;
   const ad = String(b.baslik);
   const boy = boyut(ad, genis ? 13 : 11.5, 7.5, genis ? 20 : 16);
-  return `<span class="k-yuz k-sirt s${o.desen}"><b style="font-size:${boy.toFixed(1)}px">${esc(ad)}</b>${genis && b.yazar ? `<i>${esc(String(b.yazar).split(/\s+/).at(-1))}</i>` : ''}</span>`;
+  return `<span class="k-yuz k-sirt sirt-${o.desen}"><b style="font-size:${boy.toFixed(1)}px">${esc(ad)}</b>${genis && b.yazar ? `<i>${esc(String(b.yazar).split(/\s+/).at(-1))}</i>` : ''}</span>`;
 }
 
 function kapakHtml(b, o) {
@@ -50,10 +50,10 @@ function kapakHtml(b, o) {
 }
 
 // Raftaki kitap: yalnız görünen yüzler çizilir (çok kitapta telefon yorulmasın).
-export function rafKitabi(b, sira, yatik = false) {
+export function rafKitabi(b, sira, yatik = false, sinif = '') {
   const o = olculer(b);
   const en = Math.round(o.yukseklik * 0.66);
-  return `<a class="k-yuva ${yatik ? 'yatik' : ''}" href="#/kitap/${b.id}" data-kitap aria-label="${esc(b.baslik)}${b.yazar ? ', ' + esc(b.yazar) : ''}"
+  return `<a class="k-yuva ${yatik ? 'yatik' : ''} ${sinif}" href="#/kitap/${b.id}" data-kitap aria-label="${esc(b.baslik)}${b.yazar ? ', ' + esc(b.yazar) : ''}"
       style="--renk:${renkOku(b)};--t:${o.kalinlik}px;--h:${o.yukseklik}px;--w:${en}px;--i:${Math.min(sira, 14)}">
     <span class="k3d rafta">${sirtHtml(b, o)}${kapakHtml(b, o)}<span class="k-yuz k-arka"></span><span class="k-yuz k-ust"></span>
       ${b.durum === 'okuyorum' ? '<span class="k-ayrac"></span>' : ''}</span></a>`;
@@ -70,6 +70,31 @@ export function raflaraBol(kitaplar, genislik, bosluk = 3) {
     dolu += t;
   }
   return raflar.map((r) => ({ kitaplar: r, bos: genislik - r.reduce((t, b) => t + olculer(b).kalinlik + bosluk, 0) }));
+}
+
+// Hedefte ayrılmış yer: numaralı boş cilt. Klavyeyle gezerken yalnız ilki durak olur, hepsi aynı karta açılır.
+export function bosCilt(b, sira) {
+  const o = olculer(b);
+  return `<a class="k-yuva bos-cilt" href="#/kitap-yeni" data-kitap ${b.ilk ? `aria-label="${b.bos}. kitabın yeri boş, kitap ekle"` : 'tabindex="-1" aria-hidden="true"'}
+      style="--renk:#efe8d8;--t:${o.kalinlik}px;--h:${o.yukseklik}px;--w:${Math.round(o.yukseklik * 0.66)}px;--i:${Math.min(sira, 40)}">
+    <span class="k3d rafta"><span class="k-yuz k-sirt"><em>${b.bos}</em></span><span class="k-yuz k-kapak"><span class="bos-no">No. ${b.bos}</span></span><span class="k-yuz k-arka"></span><span class="k-yuz k-ust"></span></span></a>`;
+}
+
+// Yılın rafı: önce bitenler (bitiş sırasıyla), sonra okunanlar, kalan yerlere hedef kadar boş cilt.
+// Çok büyük hedefte raf uzayıp gitmesin: en çok 3 sıra, kitaplar daha çoksa ilk boş yerin sırasına kadar.
+export function yilRafi(kitaplar, hedef, yil, genislik) {
+  const bitenler = kitaplar.filter((b) => b.durum === 'okudum' && (b.bitis || '').startsWith(yil)).sort((a, b) => a.bitis.localeCompare(b.bitis));
+  const dolu = [...bitenler, ...kitaplar.filter((b) => b.durum === 'okuyorum')];
+  const yer = hedef ? Math.max(0, hedef - dolu.length) : 1;
+  // Boş ciltler biraz incelince tek sıraya sığıyorsa ince çizilir; son cilt alt rafa yalnız düşmesin.
+  const kalan = genislik - dolu.reduce((t, b) => t + olculer(b).kalinlik + 3, 0);
+  const ince = Math.floor(kalan / yer) - 3;
+  const kalinlik = ince >= 16 ? Math.min(25, ince) : 22;
+  const bos = Array.from({ length: yer }, (_, i) => ({ bos: dolu.length + i + 1, ilk: i === 0, baslik: 'boş' + i, kalinlik }));
+  const hepsi = raflaraBol([...dolu, ...bos], genislik).map((r) => r.kitaplar);
+  const ilkBos = hepsi.findIndex((r) => r.some((b) => b.bos));
+  const sinir = Math.max(3, ilkBos < 0 ? hepsi.length : ilkBos + 1);
+  return { raflar: hepsi.slice(0, sinir), dolu, biten: bitenler.length, gizli: hepsi.slice(sinir).reduce((t, r) => t + r.length, 0) };
 }
 
 // Ayrıntı sayfasındaki büyük kitap. ic: açılınca sayfada görünen metin.

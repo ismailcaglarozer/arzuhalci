@@ -1,4 +1,6 @@
 import * as foto from './foto.js';
+import { dosyaVer } from './ortak.js';
+import { yedekTemizle } from './temizle.js';
 
 // Veri yalnız bu cihazda (localStorage). Sunucu yok.
 const ANAHTAR = 'arzuhalci.v1';
@@ -38,17 +40,26 @@ export function bul(liste, id) {
   return oku()[liste].find((x) => x.id === id);
 }
 
+// Son yedekten beri eklenenler. Uyarı: en az 5 yeni kayıt var ve son yedek (ya da erteleme) 14 günden eski.
+const YEDEK = 'arzuhalci.sonYedek', ERTE = 'arzuhalci.yedekErte';
+export function yedekDurumu(veri, son, erte, simdi) {
+  const yeni = ['kayitlar', 'kitaplar', 'filmler', 'yazilar'].flatMap((l) => veri[l]).filter((x) => !son || (x.olusturma || '') > son).length;
+  const gecti = (t) => !t || Date.parse(simdi) - Date.parse(t) >= 14 * 86400000;
+  return { yeni, son, uyar: yeni >= 5 && gecti(son) && gecti(erte) };
+}
+export const yedekNe = () => yedekDurumu(oku(), localStorage.getItem(YEDEK), localStorage.getItem(ERTE), new Date().toISOString());
+export const yedekErtele = () => localStorage.setItem(ERTE, new Date().toISOString());
+const yedeklendi = () => localStorage.setItem(YEDEK, new Date().toISOString());
+
 // Yedek: kayıtlar + fotoğraflar tek JSON dosyasında
 export async function yedekMetni() {
   return JSON.stringify({ ...oku(), fotolar: await foto.disaAktar() });
 }
 export async function yedekIndir() {
   const blob = new Blob([await yedekMetni()], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `arzuhalci-yedek-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const verildi = await dosyaVer(blob, `arzuhalci-yedek-${new Date().toISOString().slice(0, 10)}.json`, 'Arzuhalci yedeği');
+  if (verildi) yedeklendi();
+  return verildi;
 }
 export async function yedekYukle(dosya) {
   const { fotolar, ...veri } = JSON.parse(await dosya.text());
@@ -57,5 +68,6 @@ export async function yedekYukle(dosya) {
     || (Array.isArray(veri[l]) && veri[l].every((x) => /^\w+$/.test(x?.id))));
   if (!Array.isArray(veri.kayitlar) || !gecerli) throw new Error('Bu dosya Arzuhalci yedeği değil.');
   if (Array.isArray(fotolar)) await foto.iceAktar(fotolar); // eski yedeklerde fotoğraf yok: mevcutlara dokunma
-  yaz({ ...bos(), ...veri });
+  yaz({ ...bos(), ...yedekTemizle(veri) });
+  yedeklendi();
 }
