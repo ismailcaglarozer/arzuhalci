@@ -386,7 +386,7 @@ h1 .ikon { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-right: .
 .foto-izgara figure { margin: 0; }
 .foto-izgara img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; border: 1px solid var(--cizgi); }
 .foto-izgara figcaption { display: flex; justify-content: space-between; align-items: center; font-size: .7rem; color: var(--soluk); }
-.foto-izgara figcaption button { border: 0; background: none; color: var(--muhur); cursor: pointer; padding: .2rem; }
+.foto-izgara figcaption button { border: 0; background: none; color: var(--muhur); cursor: pointer; min-width: 40px; min-height: 40px; font-size: 1rem; }
 
 /* ---------- Dizi ve film ---------- */
 .sekmeler.ikili { display: grid; grid-template-columns: 1fr 1fr; }
@@ -471,7 +471,11 @@ details.kart summary { cursor: pointer; font-weight: 600; } details.kart .dokum 
 a.kucuk, .satir.kucuk > a { display: inline-flex; align-items: center; min-height: 32px; min-width: 32px; } a.sure-baglanti { display: flex; gap: .3rem; width: fit-content; } .bolum-baslik a.kucuk { justify-content: flex-end; min-height: 40px; margin: -.5rem 0; }
 details > summary { min-height: 40px; align-content: center; } .noktalar button { min-width: 40px; min-height: 40px; }
 /* Bilgisayar: menü ortada toplanır; yalnız ızgaralı sayfalar genişler, form ve listeler okunur genişlikte kalır */
+.odeme-satir + .odeme-satir { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--cizgi); } .odeme-satir a.genis { text-decoration: none; color: inherit; overflow-wrap: anywhere; } .odeme-satir small { display: block; } .odeme-tutar { font-weight: 600; white-space: nowrap; }
+@media (max-width: 400px) { .odeme-satir { flex-wrap: wrap; row-gap: .3rem; } .odeme-satir > .genis { flex-basis: 100%; } .odeme-tutar { flex: 1; } }
+.form-foto { margin-bottom: .9rem; } .form-foto label { display: inline-flex; margin: 0; } .form-foto label:focus-within { outline: 2px solid var(--yesil); outline-offset: 2px; }
 @media (min-width: 900px) {
+  .cipler { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
   .alt-menu { padding-left: max(0px, calc(50vw - 320px)); padding-right: max(0px, calc(50vw - 320px)); }
   main:has(.alan-izgara), main:has(.tuslar), main:has(.ekle-izgara:not(.uclu)) { max-width: 960px; }
   .alan-izgara { grid-template-columns: repeat(3, minmax(0, 1fr)); } .alan-izgara > :last-child:nth-child(odd) { grid-column: auto; } .tuslar { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -86,7 +86,7 @@ test('bütçe: kalan, aşım, günlük pay', () => {
   const d = butceDurumu(o, { tutar: 3000, kategoriler: { Market: 1000, Giyim: 500 } }, 10);
   assert.equal(d.toplam.kalan, 1500); assert.equal(d.gunluk, 150);
   assert.deepEqual(d.kategoriler.map((x) => [x.ad, x.kalan, x.yuzde]), [['Market', -200, 120], ['Giyim', 500, 0]]);
-  assert.equal(butceDurumu(o, { tutar: 1000 }, 10).gunluk, null); assert.deepEqual(butceDurumu(o, null), { toplam: null, gunluk: null, kategoriler: [] });
+  assert.equal(butceDurumu(o, { tutar: 1000 }, 10).gunluk, null); assert.deepEqual(butceDurumu(o, null), { toplam: null, gunluk: null, acik: 0, kategoriler: [] });
 });
 test('rutin: dokunma, seri, hafta içi', () => {
   let r = { tur: 'rutin', baslik: 'İlaç', siklik: 'her', kez: 2, bas: '2026-12-01' };

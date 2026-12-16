@@ -1,9 +1,9 @@
 // Service worker: dosyaları önbelleğe alır, internet yokken de açılır.
 // Dosya eklediğinde/değiştirdiğinde SURUM'u artır.
-const SURUM = 'arzuhalci-v23';
+const SURUM = 'arzuhalci-v24';
 const DOSYALAR = [
   './', 'index.html', 'manifest.webmanifest', 'css/stil.css', 'img/ikon.svg', 'img/ikon-192.png', 'img/ikon-512.png',
-  'js/app.js', 'js/cuzdan.js', 'js/hesapla.js', 'js/alanlar.js', 'js/alan-ekran.js', 'js/araclar-okul.js', 'js/araclar-para.js', 'js/araclar-hukuk.js', 'js/araclar-gunluk.js', 'js/sonuc.js', 'js/para.js', 'js/egitim.js', 'js/ceza-kurallar.js', 'js/turler-gunluk.js', 'js/gundelik.js', 'js/hazir-metin.js', 'js/gorsel3d.js', 'js/ikonlar.js', 'js/yil.js', 'js/yil-ekran.js', 'js/kitaplik.js', 'js/kitap3d.js', 'js/yazihane.js', 'js/salon.js', 'js/vendor/three.min.js', 'js/film.js', 'js/film-kurallar.js', 'js/afis.js', 'js/defter.js', 'js/depo.js', 'js/temizle.js', 'js/hizli.js', 'js/csv.js',
+  'js/app.js', 'js/cuzdan.js', 'js/hesapla.js', 'js/alanlar.js', 'js/alan-ekran.js', 'js/araclar-okul.js', 'js/araclar-para.js', 'js/araclar-hukuk.js', 'js/araclar-gunluk.js', 'js/sonuc.js', 'js/para.js', 'js/egitim.js', 'js/ceza-kurallar.js', 'js/turler-gunluk.js', 'js/gundelik.js', 'js/hazir-metin.js', 'js/gorsel3d.js', 'js/ikonlar.js', 'js/yil.js', 'js/yil-ekran.js', 'js/kitaplik.js', 'js/kitap3d.js', 'js/yazihane.js', 'js/salon.js', 'js/vendor/three.min.js', 'js/film.js', 'js/film-kurallar.js', 'js/afis.js', 'js/defter.js', 'js/depo.js', 'js/temizle.js', 'js/hizli.js', 'js/odeme.js', 'js/csv.js',
   'js/kurallar.js', 'js/sabitler.js', 'js/turler.js', 'js/ortak.js', 'js/takvim.js', 'js/paylas.js', 'js/sablonlar.js', 'js/sablon-ekran.js', 'js/foto.js', 'js/kart.js',
 ];
 

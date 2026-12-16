@@ -13,7 +13,8 @@ import { bolumIlerlet, sezonYuzde } from './film-kurallar.js';
 import { afisSvg } from './afis.js';
 import { kucukKitap } from './kitap3d.js';
 import { kartPaylas } from './kart.js';
-import { maddeleri, dersProgrami, dersDevami, haftaGunu, rutinGunuMu, rutinKez, rutinYapilan, rutinDokun, rutinSerisi, RUTIN_KURALI } from './turler-gunluk.js';
+import { maddeleri, dersProgrami, dersDevami, haftaGunu, rutinGunuMu, rutinKez, rutinYapilan, rutinDokun, rutinSerisi, RUTIN_KURALI, duzenliOdemeler } from './turler-gunluk.js';
+import { odemeSatirlari, odemeleriKur } from './odeme.js';
 import { ARACLAR, alanlariYaz } from './hesapla.js';
 import { esc, bugun, tl, tarihYaz, sayacHtml, formVerisi, alanHtml, UYARI_NOTU, bildir } from './ortak.js';
 
@@ -186,7 +187,7 @@ async function fotolariGoster(el, kayitId) {
   kutu.innerHTML = liste.map((f) => {
     const u = URL.createObjectURL(f.blob);
     acikUrller.push(u);
-    return `<figure><a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Belge fotoğrafı" loading="lazy"></a>
+    return `<figure><a href="${u}" target="_blank" rel="noopener" aria-label="${new Date(f.tarih).toLocaleDateString('tr-TR')} tarihli fotoğrafı aç"><img src="${u}" alt="" loading="lazy"></a>
       <figcaption>${new Date(f.tarih).toLocaleDateString('tr-TR')} <button type="button" data-foto-sil="${f.id}" aria-label="Fotoğrafı sil">✕</button></figcaption></figure>`;
   }).join('');
   kutu.querySelectorAll('[data-foto-sil]').forEach((b) => b.addEventListener('click', async () => {
@@ -279,16 +280,24 @@ export function form(el, turAnahtar, id) {
     <h1>${t.ikon} ${t.ad}</h1>
     <form id="kayit-form" class="kart">
       ${t.alanlar.filter((a) => !(mevcut && a.yalnizYeni)).map((a) => alanHtml(a, mevcut ? mevcut[a.ad] : hazir[a.ad])).join('')}
+      ${mevcut ? '' : `<div class="form-foto"><label class="dugme ikincil kucuk-dugme">${ikon('foto')} <span id="form-foto-yazi">${anahtar === 'harcama' ? 'Fişi ekle' : 'Fotoğraf ekle'}</span>
+        <input type="file" accept="image/*" multiple class="gizli-metin" id="form-foto"></label></div>`}
       <button class="dugme tam" type="submit">${mevcut ? 'Kaydet' : 'Ekle'}</button>
     </form>
     <p class="kucuk soluk">${ikon('kilit')} Bu bilgiler yalnız bu telefonda saklanır, hiçbir yere gönderilmez.</p>`;
   const f = el.querySelector('#kayit-form');
   if (t.degisti) f.addEventListener('change', (e) => alanlariYaz(f, t.alanlar, t.degisti(e.target.name, formVerisi(f))));
-  f.addEventListener('submit', (e) => {
+  const secilen = el.querySelector('#form-foto');
+  secilen?.addEventListener('change', () => { if (secilen.files.length) el.querySelector('#form-foto-yazi').textContent = `${secilen.files.length} fotoğraf seçildi`; });
+  f.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (f.dataset.bitti) return; // fotoğraf yazılırken ikinci dokunuş ikinci kayıt açmasın
     const v = { ...(mevcut || {}), ...formVerisi(e.target), tur: anahtar };
     depo.kaydet('kayitlar', v);
+    f.dataset.bitti = '1';
     const kayitli = mevcut || depo.oku().kayitlar.at(-1);
+    // Kayıt önce yazılır: fotoğraf sığmasa da bilgiler kaybolmaz.
+    try { for (const d of secilen?.files || []) await foto.ekle(kayitli.id, d); } catch { bildir('Kayıt eklendi ama fotoğraf kaydedilemedi. Telefon hafızası dolu olabilir.'); }
     location.hash = '#/kayit/' + kayitli.id;
   });
 }
@@ -337,6 +346,7 @@ export function detay(el, id) {
   const sablonlar = turIcinSablonlar(r);
   const araclar = t.hesaplar?.(r, b) || [];
   const ayrinti = ayrintilar(t, r);
+  const odemeler = duzenliOdemeler(depo.oku().kayitlar, b.slice(0, 7)).filter((x) => x.kayit.id === r.id);
   el.innerHTML = `
     <a class="geri" href="#/kayitlar">‹ Kayıtlar</a>
     <div class="satir" style="margin-bottom:1rem"><div class="ikon-kutu">${t.ikon}</div>
@@ -345,6 +355,7 @@ export function detay(el, id) {
     ${r.tur === 'rutin' ? '<div class="kart" id="rutin-kutu"></div>' : ''}
     ${r.tur === 'liste' ? '<div class="kart" id="liste-kutu"></div>' : ''}
     ${okunamadi(r, b) ? bozukUyari(r) : ''}
+    ${odemeler.length ? `<h2>Bu ayın ödemesi</h2><div class="kart" id="odemeler">${odemeSatirlari(odemeler)}</div>` : ''}
     ${sureler.length ? `<h2>${t.hukuki ? 'Süreler' : 'Takvim'}</h2>${sureler.map((s) => sureKarti(s, false)).join('')}` : ''}
     ${t.hukuki && !sureler.length && !okunamadi(r, b) ? '<p class="kucuk soluk">Bu kayıtta takip edilecek tarih yok.</p>' : ''}
     ${araclar.length ? `<h2 style="margin-top:1.2rem">İşine yarayacak araçlar</h2>
@@ -374,6 +385,7 @@ export function detay(el, id) {
     detay(el, id);
     el.querySelector(`[data-kacan="${d.dataset.kacan}"]`).focus();
   }));
+  odemeleriKur(el, odemeler, () => detay(el, id));
   if (r.tur === 'rutin') rutinGecmisi(el.querySelector('#rutin-kutu'), r.id);
   if (r.tur === 'liste') listeKur(el.querySelector('#liste-kutu'), r.id);
   fotolariGoster(el, r.id);

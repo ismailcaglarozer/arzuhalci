@@ -2,8 +2,9 @@
 import { ALANLAR, alanaGir, turunAlani } from './alanlar.js';
 import { ARACLAR, sonAraclar } from './hesapla.js';
 import { TURLER, kayitSureleri } from './turler.js';
-import { aylikHarcama, butceDurumu, KATEGORILER, dersProgrami, haftaGunu, GUNLER } from './turler-gunluk.js';
+import { aylikHarcama, butceDurumu, duzenliOdemeler, KATEGORILER, dersProgrami, haftaGunu, GUNLER } from './turler-gunluk.js';
 import { kayitSatiri, hizliSatir, hizliKur, dersSatirlari, sureKarti, takvimDugmeleri } from './cuzdan.js';
+import { odemeSatirlari, odemeleriKur } from './odeme.js';
 import * as depo from './depo.js';
 import { sade } from './yil.js';
 import { ikon } from './ikonlar.js';
@@ -154,22 +155,31 @@ const butceFormu = (b) => `<details class="kart" id="butce-kutu"><summary>${b ? 
 
 export function harcamalar(el, secilen) {
   const buAy = bugun().slice(0, 7), ay = secilen || buAy;
-  const r = aylikHarcama(depo.oku().kayitlar, ay), once = ayEkle(ay + '-01', -1).slice(0, 7);
-  const onceki = aylikHarcama(depo.oku().kayitlar, once).toplam;
+  const { kayitlar } = depo.oku(), r = aylikHarcama(kayitlar, ay), once = ayEkle(ay + '-01', -1).slice(0, 7);
+  const onceki = aylikHarcama(kayitlar, once).toplam;
   const butce = depo.bul('hedefler', BUTCE);
-  const d = butceDurumu(r, butce, ay === buAy ? gunFarki(bugun(), ayEkle(ay + '-01', 1)) : 0);
+  const odemeler = duzenliOdemeler(kayitlar, ay), bekleyen = odemeler.filter((x) => !x.odeme).reduce((t, x) => t + x.tutar, 0);
+  const d = butceDurumu(r, butce, ay === buAy ? gunFarki(bugun(), ayEkle(ay + '-01', 1)) : 0, ay === buAy ? bekleyen : 0);
+  const pay = d.gunluk ? `Ay sonuna kadar günde ortalama ${tl(d.gunluk)} harcayabilirsin${bekleyen ? `. Ödenmemiş ${tl(bekleyen)} düzenli ödemen ayrıldı` : ''}.`
+    : d.acik && ay === buAy ? `Ödenmemiş düzenli ödemelerin bütçeden kalanı ${tl(d.acik)} aşıyor.` : '';
   el.innerHTML = `
     <a class="geri" href="#/kayitlar">‹ Kayıtlar</a>
     <h1>Harcamalarım</h1>
-    ${aySec('#/harcamalar', ay, ay < buAy)}
+    ${aySec('#/harcamalar', ay, ay < ayEkle(buAy + '-01', 12).slice(0, 7))}
     <div class="sonuc"><div class="kucuk">Toplam</div><div class="buyuk" data-say>${tl(r.toplam)}</div>${onceki ? `<div class="kucuk">Önceki ay ${tl(onceki)}</div>` : ''}</div>
     ${r.kategoriler.length > 1 ? sutunlar(r.kategoriler.slice(0, 5).map(([k, t]) => ({ ad: k, deger: t, yazi: Math.round(t).toLocaleString('tr-TR') + ' TL', ton: 'yesil' }))) : ''}
-    ${d.toplam || d.kategoriler.length ? `<div class="kart" id="butce">${[d.toplam, ...d.kategoriler].filter(Boolean).map(butceSatiri).join('')}${d.gunluk ? `<p class="kucuk soluk" style="margin:.6rem 0 0">Ay sonuna kadar günde ortalama ${tl(d.gunluk)} harcayabilirsin.</p>` : ''}</div>` : ''}
+    ${d.toplam || d.kategoriler.length ? `<div class="kart" id="butce">${[d.toplam, ...d.kategoriler].filter(Boolean).map(butceSatiri).join('')}${pay ? `<p class="kucuk soluk" style="margin:.6rem 0 0">${pay}</p>` : ''}</div>` : ''}
+    <div class="bolum-baslik"><h2>Düzenli ödemeler</h2>${bekleyen ? `<span class="kucuk soluk">Ödenecek ${tl(bekleyen)}</span>` : ''}</div>
+    ${odemeler.length ? `<div class="kart" id="odemeler">${odemeSatirlari(odemeler)}</div><p class="kucuk soluk">“Ödedim” deyince harcamalarına eklenir. Demezsen toplama girmez.</p>`
+      : '<p class="soluk">Kira, fatura, abonelik ya da taksit kaydedersen her ayın ödemesi burada çıkar.</p>'}
+    <div class="dugmeler"><a class="dugme ikincil kucuk-dugme" href="#/yeni/fatura">＋ Fatura</a><a class="dugme ikincil kucuk-dugme" href="#/yeni/abonelik">＋ Abonelik</a><a class="dugme ikincil kucuk-dugme" href="#/yeni/taksit">＋ Taksit</a></div>
+    <div class="bolum-baslik"><h2>Harcamalar</h2></div>
     <a class="dugme tam" href="#/yeni/harcama">＋ Harcama ekle</a>
     ${r.satirlar.length ? `<div class="kart dokum" style="margin-top:1rem">${r.satirlar.map((x) => `<a href="#/kayit/${x.kayit.id}"><span>${esc(x.kayit.baslik)}<small class="soluk">${tarihYaz(x.tarih)} · ${esc(x.kategori)}</small></span><strong>${tl(x.tutar)}</strong></a>`).join('')}</div>`
       : '<p class="soluk">Bu ay harcama yok. Alışveriş ve bilet kayıtlarının tutarı da buraya kendiliğinden gelir.</p>'}
     ${butceFormu(butce)}`;
   sayarakYaz(el);
+  odemeleriKur(el, odemeler, () => harcamalar(el, secilen));
   el.querySelector('#butce-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = new FormData(e.target), oku = (ad) => (String(v.get(ad)).trim() ? sayiOku(String(v.get(ad))) : 0);

@@ -227,14 +227,43 @@ export function aylikHarcama(kayitlar, ay) {
   return { satirlar, kategoriler: Object.entries(gruplar).sort((a, b) => b[1] - a[1]), toplam: satirlar.reduce((t, x) => t + x.tutar, 0) };
 }
 
+// Bir ayın düzenli ödemeleri: kira, fatura, abonelik, taksit. Harcama toplamına kendiliğinden girmez (elle de yazılmış
+// olabilir); "Ödedim" denince kaynak ve donem taşıyan gerçek bir harcama olur, satır da ödendi görünür.
+const DUZENLI = { kira: 'Ev', fatura: 'Fatura', abonelik: 'Fatura', taksit: 'Diğer' };
+export const duzenliMi = (r) => Object.hasOwn(DUZENLI, r.tur);
+const odemesi = (kayitlar, id, donem) => kayitlar.find((h) => h.tur === 'harcama' && h.kaynak === id && h.donem === donem);
+// Kayıt tutarken yazılan ilk günden sayılır: 31'i Şubat'ta 28 olur, Mart'ta yine 31.
+function odemeGunu(r, ay) {
+  const [ilk, aralik, sayi] = {
+    kira: [r.baslangic, 1, Infinity], fatura: [r.tarih, 1, r.tekrar ? Infinity : 1],
+    abonelik: [r.yenileme, Math.max(1, Math.round(Number(r.periyotAy)) || 1), Infinity], taksit: [r.tarih, 1, Math.max(1, Math.round(Number(r.sayi)) || 1)],
+  }[r.tur];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ilk || '')) return '';
+  const fark = (ay.slice(0, 4) - ilk.slice(0, 4)) * 12 + (ay.slice(5) - ilk.slice(5, 7));
+  return fark >= 0 && fark % aralik === 0 && fark / aralik < sayi ? k.ayEkle(ilk, fark) : '';
+}
+export function duzenliOdemeler(kayitlar, ay) {
+  return kayitlar.filter(duzenliMi).flatMap((r) => {
+    const tarih = odemeGunu(r, ay);
+    return tarih ? [{ kayit: r, ay, tarih, kategori: DUZENLI[r.tur], tutar: Math.max(0, Number(r.tur === 'kira' ? r.kira : r.tutar) || 0), odeme: odemesi(kayitlar, r.id, ay) }] : [];
+  }).sort((a, b) => a.tarih.localeCompare(b.tarih));
+}
+// Geçmiş ayın ödemesi kendi gününe, bu ay ve sonrası bugüne yazılır.
+export const odemeKaydi = (x, tutar, bugun) => ({ tur: 'harcama', baslik: x.kayit.baslik, tutar, kategori: x.kategori, tarih: x.ay < bugun.slice(0, 7) ? x.tarih : bugun, kaynak: x.kayit.id, donem: x.ay });
+// Ana ekrandaki süre, o ay için ödenmişse kalkar. Kira (zam, bildirim) ve abonelik (iptal için son gün) süreleri
+// ödemeyle bitmez, onlara dokunulmaz.
+export const odendiMi = (kayitlar, r, tarih) => ['fatura', 'taksit'].includes(r.tur) && !!odemesi(kayitlar, r.id, tarih.slice(0, 7));
+
 // Aylık bütçe: { tutar, kategoriler: { Market: 5000 } }. kalanGun: bugün dahil ay sonuna kadar; geçmiş ayda 0.
-export function butceDurumu(ozet, butce, kalanGun = 0) {
+// bekleyen: bu ay henüz ödenmemiş düzenli ödemeler; günlük paydan önce ayrılır.
+export function butceDurumu(ozet, butce, kalanGun = 0, bekleyen = 0) {
   const satir = (ad, sinir, harcanan) => ({ ad, sinir, harcanan, kalan: sinir - harcanan, yuzde: Math.round(harcanan / sinir * 100) });
   const harcanan = Object.fromEntries(ozet.kategoriler), toplamSinir = Number(butce?.tutar) || 0;
   const toplam = toplamSinir > 0 ? satir('Toplam', toplamSinir, ozet.toplam) : null;
   return {
     toplam,
-    gunluk: toplam && toplam.kalan > 0 && kalanGun > 0 ? toplam.kalan / kalanGun : null,
+    gunluk: toplam && toplam.kalan > bekleyen && kalanGun > 0 ? (toplam.kalan - bekleyen) / kalanGun : null,
+    acik: toplam && toplam.kalan >= 0 && bekleyen > toplam.kalan ? bekleyen - toplam.kalan : 0,
     kategoriler: Object.entries(butce?.kategoriler || {}).filter(([, t]) => Number(t) > 0).map(([ad, t]) => satir(ad, Number(t), harcanan[ad] || 0)).sort((a, b) => b.yuzde - a.yuzde),
   };
 }

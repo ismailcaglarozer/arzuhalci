@@ -34,7 +34,7 @@ function kayit(r) {
   const alanlar = Object.hasOwn(TURLER, r.tur) ? TURLER[r.tur].alanlar : [];
   return uygula(r, {
     ...Object.fromEntries(alanlar.map((a) => [a.ad, BICIM[a.tip] || metin])),
-    baslik: metin, arac: metin, olusturma: metin, girdi, yapilan: gunler, isaretli: (v) => (Array.isArray(v) ? v.filter((m) => typeof m === 'string') : []),
+    baslik: metin, arac: metin, olusturma: metin, kaynak: metin, donem: metin, girdi, yapilan: gunler, isaretli: (v) => (Array.isArray(v) ? v.filter((m) => typeof m === 'string') : []),
   }, { baslik: '' });
 }
 const ORTAK = { olusturma: metin, bitis: tarih, puan, notlar, renk: metin, durum: metin };

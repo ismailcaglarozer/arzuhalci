@@ -7,7 +7,7 @@
 import * as k from './kurallar.js';
 import { SABITLER } from './sabitler.js';
 import { ikon } from './ikonlar.js';
-import { GUNLUK_TURLER } from './turler-gunluk.js';
+import { GUNLUK_TURLER, odendiMi } from './turler-gunluk.js';
 
 const tl = (x) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
 
@@ -322,5 +322,13 @@ export const okunamadi = (r, bugun) => oku(r, bugun).okunamadi;
 
 // Tüm kayıtlardan yaklaşan süreler (geçmişte kalanlar son 7 gün içinde ise gösterilir).
 export function yaklasanlar(kayitlar, bugun) {
-  return kayitlar.flatMap((r) => kayitSureleri(r, bugun)).filter((s) => s.kalan >= -7).sort((a, b) => a.kalan - b.kalan);
+  const siradaki = (r) => {
+    let l = kayitSureleri(r, bugun);
+    // Ödenmiş dönem atlanır, sıradaki gelir. Yinelenmeyen faturada sıradaki yoktur: aynı gün döner ve elenir.
+    for (let i = 0; i < 24 && l.length && l.every((s) => odendiMi(kayitlar, r, s.tarih)); i += 1) {
+      l = kayitSureleri(r, k.gunEkle(l[0].tarih, 1)).map((s) => ({ ...s, kalan: k.gunFarki(bugun, s.tarih) }));
+    }
+    return l.filter((s) => !odendiMi(kayitlar, r, s.tarih));
+  };
+  return kayitlar.flatMap(siradaki).filter((s) => s.kalan >= -7).sort((a, b) => a.kalan - b.kalan);
 }
